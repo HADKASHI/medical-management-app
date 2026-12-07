@@ -1,0 +1,36 @@
+// The sender Edge Function (stack.md#push): called by the per-minute job over
+// pg_net when the outbox has due rows, and by "Send test notification". It
+// drains the outbox once and returns counts. Logs carry ids, kinds and status
+// codes only (privacy-security.md#outbox-and-logs).
+//
+// Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, RESEND_API_KEY.
+// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected by Supabase.
+import { resendMailPort, supabaseOutboxStore, webPushPort } from '../_shared/adapters.ts';
+import { drainOutbox } from '../_shared/sender.ts';
+
+function env(name: string): string {
+  const value = Deno.env.get(name);
+  if (!value) throw new Error(`${name} is not set`);
+  return value;
+}
+
+Deno.serve(async (request) => {
+  if (request.method !== 'POST') return new Response(null, { status: 405 });
+  try {
+    const results = await drainOutbox({
+      store: supabaseOutboxStore(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY')),
+      push: await webPushPort({
+        publicKey: env('VAPID_PUBLIC_KEY'),
+        privateKey: env('VAPID_PRIVATE_KEY'),
+        subject: env('VAPID_SUBJECT'),
+      }),
+      mail: resendMailPort(env('RESEND_API_KEY')),
+      log: (entry) => console.log(JSON.stringify(entry)),
+    });
+    const sent = results.filter((r) => r.error === null).length;
+    return Response.json({ sent, failed: results.length - sent });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : 'send-outbox failed');
+    return Response.json({ error: 'send-outbox failed' }, { status: 500 });
+  }
+});

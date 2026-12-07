@@ -262,6 +262,89 @@ export type Database = {
           },
         ];
       };
+      outbox: {
+        Row: {
+          attempts: number;
+          claimed_at: string | null;
+          created_at: string;
+          failed_at: string | null;
+          id: string;
+          kind: Database['public']['Enums']['outbox_kind'];
+          last_error: string | null;
+          next_attempt_at: string;
+          owner_id: string;
+          payload: NonNullable<Json>;
+          sent_at: string | null;
+          status: Database['public']['Enums']['outbox_status'];
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          claimed_at?: string | null;
+          created_at?: string;
+          failed_at?: string | null;
+          id?: string;
+          kind: Database['public']['Enums']['outbox_kind'];
+          last_error?: string | null;
+          next_attempt_at?: string;
+          owner_id?: string;
+          payload: NonNullable<Json>;
+          sent_at?: string | null;
+          status?: Database['public']['Enums']['outbox_status'];
+        };
+        Update: {
+          attempts?: number;
+          claimed_at?: string | null;
+          created_at?: string;
+          failed_at?: string | null;
+          id?: string;
+          kind?: Database['public']['Enums']['outbox_kind'];
+          last_error?: string | null;
+          next_attempt_at?: string;
+          owner_id?: string;
+          payload?: NonNullable<Json>;
+          sent_at?: string | null;
+          status?: Database['public']['Enums']['outbox_status'];
+        };
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          app_origin: string;
+          auth: string;
+          created_at: string;
+          endpoint: string;
+          id: string;
+          label: string | null;
+          last_success_at: string | null;
+          owner_id: string;
+          p256dh: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          app_origin: string;
+          auth: string;
+          created_at?: string;
+          endpoint: string;
+          id?: string;
+          label?: string | null;
+          last_success_at?: string | null;
+          owner_id?: string;
+          p256dh: string;
+        };
+        Update: {
+          app_origin?: string;
+          auth?: string;
+          created_at?: string;
+          endpoint?: string;
+          id?: string;
+          label?: string | null;
+          last_success_at?: string | null;
+          owner_id?: string;
+          p256dh?: string;
+        };
+        Relationships: [];
+      };
       restocks: {
         Row: {
           authorization_id: string | null;
@@ -420,6 +503,28 @@ export type Database = {
         ComputedFields: never;
         Relationships: [];
       };
+      delivery_problems: {
+        Row: {
+          failed_at: string | null;
+          id: string;
+          kind: Database['public']['Enums']['outbox_kind'];
+          last_error: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          failed_at?: string | null;
+          id?: string | null;
+          kind?: Database['public']['Enums']['outbox_kind'] | null;
+          last_error?: string | null;
+        };
+        Update: {
+          failed_at?: string | null;
+          id?: string | null;
+          kind?: Database['public']['Enums']['outbox_kind'] | null;
+          last_error?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
       archive_authorization: {
@@ -494,6 +599,17 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      claim_outbox: {
+        Args: { max_rows?: number };
+        Returns: {
+          attempts: number;
+          id: string;
+          kind: Database['public']['Enums']['outbox_kind'];
+          payload: Json;
+          subscriptions: Json;
+        }[];
+      };
+      dismiss_delivery_problems: { Args: Record<PropertyKey, never>; Returns: undefined };
       duplicate_appointment: {
         Args: { appointment_id: string; ends_at: string; starts_at: string };
         Returns: {
@@ -571,6 +687,15 @@ export type Database = {
         }[];
       };
       record_backup: { Args: Record<PropertyKey, never>; Returns: undefined };
+      record_outbox_result: {
+        Args: {
+          delivered_subscription_ids?: string[];
+          error?: string;
+          gone_subscription_ids?: string[];
+          outbox_id: string;
+        };
+        Returns: undefined;
+      };
       record_restock: {
         Args: {
           authorization_id?: string;
@@ -614,6 +739,8 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      remove_all_push_subscriptions: { Args: Record<PropertyKey, never>; Returns: undefined };
+      remove_push_subscription: { Args: { endpoint: string }; Returns: undefined };
       renewal_chains: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -664,6 +791,17 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      save_push_subscription: {
+        Args: {
+          app_origin: string;
+          auth: string;
+          endpoint: string;
+          label?: string;
+          p256dh: string;
+        };
+        Returns: string;
+      };
+      send_test_notification: { Args: Record<PropertyKey, never>; Returns: string };
       set_dose_status: {
         Args: { dose_id: string; status: Database['public']['Enums']['dose_status'] };
         Returns: {
@@ -719,6 +857,8 @@ export type Database = {
       authorization_type: 'prescription' | 'form_17' | 'commitment';
       dose_schedule_pattern: 'daily' | 'weekdays' | 'every_n_days' | 'as_needed';
       dose_status: 'pending' | 'taken' | 'skipped' | 'missed';
+      outbox_kind: 'push' | 'invite';
+      outbox_status: 'pending' | 'sending' | 'sent' | 'failed';
       stock_item_kind: 'medication' | 'supply';
     };
     CompositeTypes: {
@@ -835,6 +975,8 @@ export const Constants = {
       authorization_type: ['prescription', 'form_17', 'commitment'],
       dose_schedule_pattern: ['daily', 'weekdays', 'every_n_days', 'as_needed'],
       dose_status: ['pending', 'taken', 'skipped', 'missed'],
+      outbox_kind: ['push', 'invite'],
+      outbox_status: ['pending', 'sending', 'sent', 'failed'],
       stock_item_kind: ['medication', 'supply'],
     },
   },
