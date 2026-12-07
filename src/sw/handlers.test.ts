@@ -1,0 +1,127 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  DEFAULT_TITLE,
+  handleNotificationClick,
+  handlePush,
+  registerHandlers,
+  type NotificationClickEventLike,
+  type PushEventLike,
+  type WindowClientLike,
+} from './handlers';
+
+function fakePushEvent(payload: unknown): PushEventLike & { waited: Promise<unknown>[] } {
+  const waited: Promise<unknown>[] = [];
+  return {
+    data: payload === undefined ? null : { json: () => payload },
+    waitUntil: (p) => void waited.push(p),
+    waited,
+  };
+}
+
+function fakeClickEvent(data: unknown) {
+  const waited: Promise<unknown>[] = [];
+  const event: NotificationClickEventLike = {
+    notification: { data, close: vi.fn() },
+    waitUntil: (p) => void waited.push(p),
+  };
+  return { event, waited };
+}
+
+function fakeClients(windows: WindowClientLike[] = []) {
+  return {
+    matchAll: vi.fn(async () => windows),
+    openWindow: vi.fn(async () => null),
+  };
+}
+
+describe('handlePush', () => {
+  it('shows a notification with the payload title, body and url', async () => {
+    const showNotification = vi.fn(async () => {});
+    const event = fakePushEvent({ title: 'Medication A', body: 'Dose due', url: '/reminders/1' });
+
+    handlePush(event, { showNotification });
+    await Promise.all(event.waited);
+
+    expect(showNotification).toHaveBeenCalledWith('Medication A', {
+      body: 'Dose due',
+      data: { url: '/reminders/1' },
+    });
+  });
+
+  it('still shows a notification when the push has no payload', async () => {
+    const showNotification = vi.fn(async () => {});
+    const event = fakePushEvent(undefined);
+
+    handlePush(event, { showNotification });
+    await Promise.all(event.waited);
+
+    expect(showNotification).toHaveBeenCalledWith(DEFAULT_TITLE, {
+      body: undefined,
+      data: { url: '/' },
+    });
+  });
+});
+
+describe('handleNotificationClick', () => {
+  it('closes the notification and opens its url when no app window is open', async () => {
+    const clients = fakeClients();
+    const { event, waited } = fakeClickEvent({ url: '/reminders/1' });
+
+    handleNotificationClick(event, clients);
+    await Promise.all(waited);
+
+    expect(event.notification.close).toHaveBeenCalled();
+    expect(clients.openWindow).toHaveBeenCalledWith('/reminders/1');
+  });
+
+  it('focuses an open app window and navigates it to the url', async () => {
+    const window = { focus: vi.fn(async () => window), navigate: vi.fn(async () => window) };
+    const clients = fakeClients([window]);
+    const { event, waited } = fakeClickEvent({ url: '/reminders/1' });
+
+    handleNotificationClick(event, clients);
+    await Promise.all(waited);
+
+    expect(window.navigate).toHaveBeenCalledWith('/reminders/1');
+    expect(window.focus).toHaveBeenCalled();
+    expect(clients.openWindow).not.toHaveBeenCalled();
+  });
+
+  it('opens the home screen for a missing or off-site url', async () => {
+    for (const data of [undefined, { url: 'https://example.com/x' }, { url: '//example.com' }]) {
+      const clients = fakeClients();
+      const { event, waited } = fakeClickEvent(data);
+
+      handleNotificationClick(event, clients);
+      await Promise.all(waited);
+
+      expect(clients.openWindow).toHaveBeenCalledWith('/');
+    }
+  });
+});
+
+describe('registerHandlers', () => {
+  it('wires push and notificationclick to the handlers', async () => {
+    const listeners = new Map<string, (event: never) => void>();
+    const scope = {
+      addEventListener: (type: string, listener: (event: never) => void) =>
+        void listeners.set(type, listener),
+      registration: { showNotification: vi.fn(async () => {}) },
+      clients: fakeClients(),
+    };
+
+    registerHandlers(scope);
+
+    expect([...listeners.keys()].sort()).toEqual(['notificationclick', 'push']);
+
+    const push = fakePushEvent({ title: 'Medication A' });
+    listeners.get('push')!(push as never);
+    await Promise.all(push.waited);
+    expect(scope.registration.showNotification).toHaveBeenCalled();
+
+    const { event, waited } = fakeClickEvent({ url: '/reminders/1' });
+    listeners.get('notificationclick')!(event as never);
+    await Promise.all(waited);
+    expect(scope.clients.openWindow).toHaveBeenCalledWith('/reminders/1');
+  });
+});
