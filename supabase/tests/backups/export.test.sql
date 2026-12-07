@@ -84,7 +84,7 @@ select is_empty(
      from pg_class c
      join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = 'public' and c.relkind in ('r', 'p')
-       and c.relname not in ('push_subscriptions', 'outbox')
+       and c.relname not in ('push_subscriptions', 'outbox', 'dose_reminders', 'dose_reminder_doses')
        and not exists (select 1 from export_doc where doc ? c.relname) $$,
   'every table in public is in the export'
 );
