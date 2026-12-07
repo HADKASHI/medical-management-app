@@ -4,8 +4,10 @@ import { BackupSection } from '@/features/backups/BackupSection';
 import { NotificationsSection } from '@/features/push/NotificationsSection';
 import { browserPushCleanup } from '@/features/push/pushQueries';
 import { BackupAuthenticator } from '@/features/settings/BackupAuthenticator';
+import { DailyAlertTimeForm } from '@/features/settings/DailyAlertTimeForm';
 import { LeadTimesForm } from '@/features/settings/LeadTimesForm';
 import {
+  useSaveDailyAlertTime,
   useSaveLeadDays,
   useSaveWorkCalendarEmail,
   useSettings,
@@ -47,6 +49,7 @@ export function SettingsPage() {
     <main className="mx-auto max-w-xl space-y-4 p-4">
       <h1 className="text-2xl font-semibold">Settings</h1>
       <NotificationsSection />
+      <DailyAlertTimeSection />
       <LeadTimesSection />
       <WorkCalendarSection />
       <BackupAuthenticator />
@@ -102,6 +105,37 @@ function LeadTimesSection() {
         />
       )}
       {save.isSuccess && <p role="status">Lead times saved.</p>}
+      {(settings.error ?? save.error) && (
+        <p role="alert" className="text-red-700">
+          {(settings.error ?? save.error)!.message}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function DailyAlertTimeSection() {
+  const settings = useSettings();
+  const save = useSaveDailyAlertTime();
+  const time = settings.data?.daily_alert_time;
+
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold">Daily Alert Time</h2>
+      <p className="text-sm text-gray-600">
+        Low Stock and Authorization Alerts due that day come as one notification at this time
+        (Israel time).
+      </p>
+      {settings.isPending && <p>Loading…</p>}
+      {time && (
+        <DailyAlertTimeForm
+          key={time}
+          value={time}
+          submitting={save.isPending}
+          onSubmit={(next) => save.mutate(next)}
+        />
+      )}
+      {save.isSuccess && <p role="status">Daily Alert Time saved.</p>}
       {(settings.error ?? save.error) && (
         <p role="alert" className="text-red-700">
           {(settings.error ?? save.error)!.message}
