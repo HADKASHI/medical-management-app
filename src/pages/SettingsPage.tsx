@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { BackupSection } from '@/features/backups/BackupSection';
 import { NotificationsSection } from '@/features/push/NotificationsSection';
 import { browserPushCleanup } from '@/features/push/pushQueries';
 import { BackupAuthenticator } from '@/features/settings/BackupAuthenticator';
@@ -43,6 +44,7 @@ export function SettingsPage() {
       <NotificationsSection />
       <LeadTimesSection />
       <BackupAuthenticator />
+      <BackupSection />
       <h2 className="text-lg font-semibold">Session</h2>
       <button
         type="button"

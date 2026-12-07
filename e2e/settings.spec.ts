@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Secret, TOTP } from 'otpauth';
 import { expect, signIn, test, withDatabase } from './fixtures';
 
@@ -40,6 +41,26 @@ test('an expiring Authorization is in the Alerts list until the lead times exclu
                 where reference_number = ${reference}`;
     });
   }
+});
+
+test('Settings shows the last backup and exports all data as one JSON file', async ({
+  page,
+  owner,
+}) => {
+  await withDatabase((sql) => sql`select public.record_backup()`);
+  await signIn(page, owner);
+  await expect(page.getByText(/Backup overdue/)).toHaveCount(0);
+
+  await page.goto('/settings');
+  await expect(page.getByText(/^Last backup: \w{3}, \d+ \w{3} \d{4}, \d\d:\d\d$/)).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export all data' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^medical-export-\d{4}-\d{2}-\d{2}\.json$/);
+  const doc = JSON.parse(readFileSync(await file.path(), 'utf8'));
+  expect(doc.format_version).toBe(1);
+  expect(doc.stock_items).toEqual(expect.any(Array));
 });
 
 test('the owner adds a backup authenticator in Settings, then signs in with it', async ({
