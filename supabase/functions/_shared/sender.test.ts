@@ -115,6 +115,17 @@ describe('drainOutbox: push', () => {
     expect(PUSH_TTL_SECONDS).toBeLessThanOrEqual(30 * 60);
   });
 
+  it('the push updates the Home Screen badge to the count claimed with it', async () => {
+    const { push } = await drain([
+      pushRow({ payload: { title: 'Medication A due', url: '/due-doses', badge: 3 } }),
+    ]);
+
+    const sent = JSON.parse(push.sent[0]!.message.payload) as {
+      notification: { app_badge?: unknown };
+    };
+    expect(sent.notification.app_badge).toBe('3');
+  });
+
   it('a 404 or 410 deletes the subscription', async () => {
     const { recorded } = await drain([pushRow()], {
       [deviceA.endpoint]: 404,

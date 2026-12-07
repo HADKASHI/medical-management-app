@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import {
   useDueDoses,
   useSetDoseStatus,
+  useSnoozeDose,
   useTakeDoses,
   type DueDose,
   type DoseStatus,
@@ -17,15 +18,21 @@ function formatDueAt(dueAt: string | null): string {
   return formatInApp(dueAt, 'EEE d MMM, HH:mm');
 }
 
-/** Every pending Dose, each with Taken / Skip, plus All taken (the Dose Reminder's target). */
+/**
+ * Pending Doses, each with Taken / Skip / Snooze, plus All taken. A Dose
+ * Reminder opens it with `?reminder=<id>`: only that push's still-pending Doses.
+ */
 export function DueDosesPage() {
-  const { data, isPending, error } = useDueDoses();
+  const [searchParams] = useSearchParams();
+  const reminderId = searchParams.get('reminder') ?? undefined;
+  const { data, isPending, error } = useDueDoses(reminderId);
   const setStatus = useSetDoseStatus();
+  const snooze = useSnoozeDose();
   const takeAll = useTakeDoses();
   const [done, setDone] = useState<string | null>(null);
   const doses = data ?? [];
-  const busy = setStatus.isPending || takeAll.isPending;
-  const mutationError = setStatus.error ?? takeAll.error;
+  const busy = setStatus.isPending || takeAll.isPending || snooze.isPending;
+  const mutationError = setStatus.error ?? takeAll.error ?? snooze.error;
 
   function change(dose: DueDose, status: DoseStatus) {
     setDone(null);
@@ -36,6 +43,13 @@ export function DueDosesPage() {
           setDone(`${dose.stock_item.name} ${status === 'taken' ? 'taken' : 'skipped'}.`),
       },
     );
+  }
+
+  function snoozeDose(dose: DueDose) {
+    setDone(null);
+    snooze.mutate(dose.id, {
+      onSuccess: () => setDone(`${dose.stock_item.name} snoozed for 30 minutes.`),
+    });
   }
 
   return (
@@ -80,6 +94,16 @@ export function DueDosesPage() {
                     >
                       Skip
                     </button>
+                    {dose.due_at && (
+                      <button
+                        type="button"
+                        className={buttonClass}
+                        disabled={busy}
+                        onClick={() => snoozeDose(dose)}
+                      >
+                        Snooze
+                      </button>
+                    )}
                   </div>
                 </li>
               );
@@ -102,6 +126,11 @@ export function DueDosesPage() {
         </>
       )}
       {done && <p role="status">{done}</p>}
+      {reminderId && (
+        <Link to="/due-doses" className="block underline">
+          All due Doses
+        </Link>
+      )}
       <Link to="/" className="block underline">
         Home
       </Link>

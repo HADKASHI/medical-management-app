@@ -14,20 +14,29 @@ export type DueDose = {
 
 const dueDosesKey = ['due_doses'] as const;
 const stockItemsKey = ['stock_items'] as const;
+const badgeKey = ['badge'] as const;
 
-/** Every pending Dose, earliest first. */
-export function useDueDoses() {
+/**
+ * Every pending Dose, earliest first; with `reminderId` (a Dose Reminder push),
+ * only that push's Doses that are still pending.
+ */
+export function useDueDoses(reminderId?: string) {
   return useQuery({
-    queryKey: dueDosesKey,
+    queryKey: [...dueDosesKey, reminderId ?? 'all'],
     queryFn: async (): Promise<DueDose[]> => {
-      const { data, error } = await getSupabase()
-        .from('doses')
-        .select('id, due_at, amount, stock_item:stock_items!inner (name, strength, unit)')
+      const columns = 'id, due_at, amount, stock_item:stock_items!inner (name, strength, unit)';
+      const doses = getSupabase().from('doses');
+      const query = reminderId
+        ? doses
+            .select(`${columns}, dose_reminder_doses!inner (dose_reminder_id)`)
+            .eq('dose_reminder_doses.dose_reminder_id', reminderId)
+        : doses.select(columns);
+      const { data, error } = await query
         .eq('status', 'pending')
         .order('due_at', { ascending: true })
         .order('id', { ascending: true });
       if (error) throw error;
-      return data;
+      return data.map(({ id, due_at, amount, stock_item }) => ({ id, due_at, amount, stock_item }));
     },
   });
 }
@@ -41,6 +50,7 @@ function useDoseMutation<TInput>(mutationFn: (input: TInput) => Promise<void>) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: dueDosesKey }),
         queryClient.invalidateQueries({ queryKey: stockItemsKey }),
+        queryClient.invalidateQueries({ queryKey: badgeKey }),
       ]),
   });
 }
@@ -49,6 +59,14 @@ function useDoseMutation<TInput>(mutationFn: (input: TInput) => Promise<void>) {
 export function useSetDoseStatus() {
   return useDoseMutation(async ({ doseId, status }: { doseId: string; status: DoseStatus }) => {
     const { error } = await getSupabase().rpc('set_dose_status', { dose_id: doseId, status });
+    if (error) throw error;
+  });
+}
+
+/** Snooze: the Dose's next push goes 30 minutes from now, replacing a pending re-send. */
+export function useSnoozeDose() {
+  return useDoseMutation(async (doseId: string) => {
+    const { error } = await getSupabase().rpc('snooze_dose', { dose_id: doseId });
     if (error) throw error;
   });
 }

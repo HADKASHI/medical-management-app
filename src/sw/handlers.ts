@@ -5,7 +5,7 @@
 // A push carries the sender's Declarative Web Push JSON
 // ({ web_push: 8030, notification: { title, body, navigate, tag } }). iOS 18.4+
 // shows it without running the worker; elsewhere handlePush shows the same
-// notification. Tapping it opens (or focuses) the app at `navigate`, only
+// notification and sets the Home Screen badge from `app_badge`. Tapping it opens (or focuses) the app at `navigate`, only
 // within the app's own origin.
 
 export const DEFAULT_TITLE = 'Medical Management';
@@ -29,6 +29,12 @@ export interface RegistrationLike {
   ): Promise<void>;
 }
 
+/** The worker's navigator: the Badging API, where the platform has it. */
+export interface BadgeLike {
+  setAppBadge?(count: number): Promise<void>;
+  clearAppBadge?(): Promise<void>;
+}
+
 export interface WindowClientLike {
   focus(): Promise<unknown>;
   navigate(url: string): Promise<unknown>;
@@ -47,6 +53,7 @@ interface DeclarativeNotification {
   body?: unknown;
   navigate?: unknown;
   tag?: unknown;
+  app_badge?: unknown;
 }
 
 // Only this app's own pages: a payload must not send the app to another site.
@@ -75,14 +82,37 @@ function readNotification(event: PushEventLike): DeclarativeNotification {
 
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
-export function handlePush(event: PushEventLike, registration: RegistrationLike): void {
+function readBadge(value: unknown): number | undefined {
+  const count = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+  return typeof count === 'number' && Number.isInteger(count) && count >= 0 ? count : undefined;
+}
+
+/** Sets the badge to `count`, or clears it at 0. A failure never blocks the notification. */
+export async function updateBadge(badge: BadgeLike | undefined, count: number): Promise<void> {
+  try {
+    if (count > 0) await badge?.setAppBadge?.(count);
+    else await badge?.clearAppBadge?.();
+  } catch {
+    // The badge is best effort.
+  }
+}
+
+export function handlePush(
+  event: PushEventLike,
+  registration: RegistrationLike,
+  badge?: BadgeLike,
+): void {
   const notification = readNotification(event);
+  const count = readBadge(notification.app_badge);
   event.waitUntil(
-    registration.showNotification(text(notification.title) ?? DEFAULT_TITLE, {
-      body: text(notification.body),
-      tag: text(notification.tag),
-      data: { url: text(notification.navigate) ?? '/' },
-    }),
+    Promise.all([
+      registration.showNotification(text(notification.title) ?? DEFAULT_TITLE, {
+        body: text(notification.body),
+        tag: text(notification.tag),
+        data: { url: text(notification.navigate) ?? '/' },
+      }),
+      count === undefined ? undefined : updateBadge(badge, count),
+    ]),
   );
 }
 
@@ -116,10 +146,11 @@ export interface ServiceWorkerScopeLike {
   registration: RegistrationLike;
   clients: ClientsLike;
   location: { origin: string };
+  navigator?: BadgeLike;
 }
 
 export function registerHandlers(scope: ServiceWorkerScopeLike): void {
-  scope.addEventListener('push', (event) => handlePush(event, scope.registration));
+  scope.addEventListener('push', (event) => handlePush(event, scope.registration, scope.navigator));
   scope.addEventListener('notificationclick', (event) =>
     handleNotificationClick(event, scope.clients, scope.location.origin),
   );
