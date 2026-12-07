@@ -179,13 +179,16 @@ describe('drainOutbox: push', () => {
 });
 
 describe('drainOutbox: invite', () => {
-  const invite: MailMessage = {
+  // The ICS itself is covered in ./invite.test.ts.
+  const invite = {
+    method: 'REQUEST',
     to: 'user@example.com',
-    subject: 'Personal appointment',
-    text: 'Personal appointment',
-    attachments: [
-      { filename: 'invite.ics', content: 'BEGIN:VCALENDAR', contentType: 'text/calendar' },
-    ],
+    uid: 'invite-uid-1',
+    sequence: 0,
+    summary: 'Personal appointment',
+    starts_at: '2026-03-12T07:40:00Z',
+    ends_at: '2026-03-12T09:15:00Z',
+    dtstamp: '2026-03-10T07:00:00Z',
   };
 
   it('sends an invite row through the mail port', async () => {
@@ -193,7 +196,7 @@ describe('drainOutbox: invite', () => {
       { id: 'outbox-3', kind: 'invite', payload: invite, attempts: 1, subscriptions: null },
     ]);
 
-    expect(mail.sent).toEqual([invite]);
+    expect(mail.sent.map((m) => m.to)).toEqual(['user@example.com']);
     expect(push.sent).toEqual([]);
     expect(recorded[0]).toMatchObject({ outboxId: 'outbox-3', error: null });
   });

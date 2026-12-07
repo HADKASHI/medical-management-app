@@ -6,6 +6,7 @@
 // Runtime-neutral TypeScript (testing.md#unit-tests-vitest): no Deno.* and no
 // npm:/jsr: imports, so Vitest runs it in Node with fake ports. The real
 // adapters (@negrel/webpush, Resend, supabase-js) live in ./adapters.ts.
+import { inviteMessage, readInvitePayload } from './invite.ts';
 
 /** A claimed push row's target device, as claim_outbox() returns it. */
 export interface PushSubscriptionRow {
@@ -217,9 +218,12 @@ async function sendPush(
   };
 }
 
-async function sendMail(row: ClaimedOutboxRow, deps: SenderDeps): Promise<OutboxResult> {
+// An invite row becomes the iMIP email with its invite.ics (./invite.ts).
+async function sendInvite(row: ClaimedOutboxRow, deps: SenderDeps): Promise<OutboxResult> {
+  const invite = readInvitePayload(row.payload);
+  if (!invite) throw new InvalidPayloadError();
   const result = await withTimeout(
-    deps.mail.send(row.payload as MailMessage),
+    deps.mail.send(inviteMessage(invite)),
     deps.timeoutMs ?? DEFAULT_TIMEOUT_MS,
   );
   return {
@@ -242,7 +246,7 @@ export async function drainOutbox(deps: SenderDeps): Promise<OutboxResult[]> {
         const sent = await sendPush(row, deps);
         ({ statuses, ...result } = sent);
       } else {
-        result = await sendMail(row, deps);
+        result = await sendInvite(row, deps);
       }
     } catch (error) {
       result = {
