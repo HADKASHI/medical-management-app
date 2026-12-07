@@ -397,15 +397,18 @@ export type Database = {
       settings: {
         Row: {
           authorization_lead_days: number[];
+          daily_alert_time: string;
           owner_id: string;
         };
         ComputedFields: never;
         Insert: {
           authorization_lead_days?: number[];
+          daily_alert_time?: string;
           owner_id?: string;
         };
         Update: {
           authorization_lead_days?: number[];
+          daily_alert_time?: string;
           owner_id?: string;
         };
         Relationships: [];
