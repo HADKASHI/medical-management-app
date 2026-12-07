@@ -4,11 +4,9 @@
 // (testing.md#unit-tests-vitest); the logic they serve is in ./sender.ts.
 import * as webpush from 'jsr:@negrel/webpush@0.5.0';
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { INVITE_SENDER } from './invite.ts';
 import type { ClaimedOutboxRow, MailPort, OutboxResult, OutboxStore, PushPort } from './sender.ts';
 import { vapidJwks } from './vapid.ts';
-
-/** Resend's built-in sender (ADR 0005). */
-const RESEND_FROM = 'onboarding@resend.dev';
 
 export async function webPushPort(env: {
   publicKey: string;
@@ -49,7 +47,7 @@ export function resendMailPort(apiKey: string): MailPort {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          from: RESEND_FROM,
+          from: INVITE_SENDER,
           to: [message.to],
           subject: message.subject,
           text: message.text,
