@@ -97,11 +97,15 @@ export const PUSH_TTL_SECONDS = 15 * 60;
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-/** The `push` row payload enqueued by app.enqueue_push(). */
+/**
+ * The `push` row payload enqueued by app.enqueue_push(); claim_outbox() adds
+ * the Home Screen badge count (pending Doses plus Alerts) as it is when sent.
+ */
 interface PushPayload {
   title: string;
   body?: string;
   url?: string;
+  badge?: number;
 }
 
 function readPushPayload(payload: unknown): PushPayload {
@@ -113,6 +117,10 @@ function readPushPayload(payload: unknown): PushPayload {
     title: p.title,
     body: typeof p.body === 'string' ? p.body : undefined,
     url: typeof p.url === 'string' ? p.url : undefined,
+    badge:
+      typeof p.badge === 'number' && Number.isInteger(p.badge) && p.badge >= 0
+        ? p.badge
+        : undefined,
   };
 }
 
@@ -120,6 +128,7 @@ function readPushPayload(payload: unknown): PushPayload {
  * Declarative Web Push (WebKit, iOS 18.4+): shown without running the service
  * worker; the worker's push handler shows the same JSON on older clients.
  * `tag` is the outbox id, so a retry replaces rather than duplicates.
+ * `app_badge` (a string in WebKit's format) sets the Home Screen badge.
  */
 export function declarativePushPayload(
   outboxId: string,
@@ -133,6 +142,7 @@ export function declarativePushPayload(
       ...(payload.body ? { body: payload.body } : {}),
       navigate: new URL(payload.url ?? '/', appOrigin).href,
       tag: outboxId,
+      ...(payload.badge === undefined ? {} : { app_badge: String(payload.badge) }),
     },
   });
 }
