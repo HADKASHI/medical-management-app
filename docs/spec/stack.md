@@ -118,7 +118,7 @@ Not part of the domain model; owned by the stack.
 | `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY` (base64url, web-push format), `VAPID_SUBJECT` (`mailto:`), `RESEND_API_KEY` | Supabase Edge Function secrets |
 | `VITE_VAPID_PUBLIC_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | frontend build-time env vars in Cloudflare (public by design) |
 | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub Actions secrets (the project ref and account ID are secrets so public Actions logs mask them) |
-| Keepalive Worker's Supabase anon key (no service key) and its own Resend key | Cloudflare Worker secrets |
+| Keepalive Worker's Supabase anon key (no service key), its own Resend key and the alert address: `SUPABASE_ANON_KEY`, `RESEND_API_KEY`, `ALERT_EMAIL` | Cloudflare Worker secrets (its `SUPABASE_URL` is set by the deploy job from `SUPABASE_PROJECT_REF`) |
 | `SUPABASE_DB_URL` (`postgres`, session pooler) for backups | Actions secret in the private `medical-management-backups` repo only |
 
 Supabase Vault is not used: with Graph ruled out there are no runtime-issued tokens to store.
