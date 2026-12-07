@@ -4,6 +4,8 @@ import { DEFAULT_LEAD_DAYS, type LeadDays } from './leadDays';
 
 export interface Settings {
   authorization_lead_days: LeadDays;
+  /** Where Work Calendar Invites go; null sends none. */
+  work_calendar_email: string | null;
 }
 
 const settingsKey = ['settings'] as const;
@@ -15,12 +17,13 @@ export function useSettings() {
     queryFn: async (): Promise<Settings> => {
       const { data, error } = await getSupabase()
         .from('settings')
-        .select('authorization_lead_days')
+        .select('authorization_lead_days, work_calendar_email')
         .maybeSingle();
       if (error) throw error;
       return {
         authorization_lead_days:
           (data?.authorization_lead_days as LeadDays | undefined) ?? DEFAULT_LEAD_DAYS,
+        work_calendar_email: data?.work_calendar_email ?? null,
       };
     },
   });
@@ -41,5 +44,19 @@ export function useSaveLeadDays() {
       // The Alerts list reads the lead times.
       void queryClient.invalidateQueries({ queryKey: ['alerts'] });
     },
+  });
+}
+
+/** Saves the work address for Work Calendar Invites; null turns invites off. */
+export function useSaveWorkCalendarEmail() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (address: string | null) => {
+      const { error } = await getSupabase()
+        .from('settings')
+        .upsert({ work_calendar_email: address }, { onConflict: 'owner_id' });
+      if (error) throw error;
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: settingsKey }),
   });
 }
