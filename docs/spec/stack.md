@@ -102,6 +102,8 @@ Not part of the domain model; owned by the stack.
 - **Declarative Web Push** payload format (iOS 18.4+ shows it without running the service worker); the service worker handles the same payload on older clients and desktop.
 - Each reminder goes to **every** stored subscription. Headers: `Urgency: high`, a short `TTL`. A `404` or `410` response deletes the subscription.
 - Settings has a **"Send test notification"** button.
+- **Outbox contract** ([#34](https://github.com/HADKASHI/medical-management-app/issues/34)): SQL enqueues with `app.enqueue_push(owner, title, body, url)` (payload `{title, body, url}`, `url` an app path) or `app.enqueue(owner, 'invite', payload)`. The sender claims rows with `claim_outbox()` and reports each with `record_outbox_result()`; a failed row is retried after 1, 2, 4 and 8 minutes and is permanently failed after 5 attempts, which shows the "Delivery problems" banner. The sender turns a push row into `{"web_push": 8030, "notification": {title, body, navigate, tag}}`, where `navigate` is the app path on the origin saved with each subscription and `tag` is the outbox id, so a retry replaces rather than duplicates.
+- **Calling the sender:** the per-minute job posts to the URL in `app.sender_config` (empty by default, so local stacks never call out). After the first deploy the owner sets it once in the SQL editor: `insert into app.sender_config (url, auth_header) values ('https://<project-ref>.supabase.co/functions/v1/send-outbox', 'Bearer <legacy anon key>');`.
 - Which reminders exist, and when they repeat, is decided in [Alert rules](https://github.com/HADKASHI/medical-management-app/issues/7).
 
 ### Invite email
