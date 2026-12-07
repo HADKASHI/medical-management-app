@@ -23,7 +23,7 @@ flowchart LR
 
 ### Where it runs
 
-- In a **separate private GitHub repo**, `medical-management-backups`. That repo holds both the workflow and the encrypted dumps. Nothing from a backup touches this public repo: no files, artifacts or logs.
+- In a **separate private GitHub repo**, `medical-management-backups`. That repo holds both the workflow and the encrypted dumps. Nothing from a backup touches this public repo: no files, artifacts or logs. The workflow and its script are kept here, ready to copy, in [`ops/backups-repo/`](../../ops/backups-repo/README.md).
 - Each run commits that day's dump. The commit counts as repository activity, so GitHub never disables the schedule for inactivity (the 60-day rule in [ADR 0003](../adr/0003-supabase-free-with-external-keepalive.md)).
 - Each run takes about a minute, well inside the free Actions minutes for private repos.
 
@@ -36,9 +36,9 @@ flowchart LR
 The workflow uses `supabase db dump --db-url "$SUPABASE_DB_URL"` through the **session-mode pooler** (port 5432, IPv4; the direct host is IPv6-only on Free). It writes:
 
 1. roles (`--role-only`),
-2. the `public` schema (`supabase db dump` with no flags),
-3. its data (`--data-only --use-copy`),
-4. the owner's **`auth.users` row**, so the data can be restored under the same user id that RLS checks (`auth.uid()`).
+2. the `public` and `app` schemas (`supabase db dump` with no flags),
+3. their data (`--data-only --use-copy -s public,app`),
+4. the owner's **`auth.users` row**, so the data can be restored under the same user id that RLS checks (`auth.uid()`). It is written by `psql` as an insert of the columns the target's `auth.users` has, so it loads into any Supabase Auth version; a data dump of the `auth` schema would also carry sessions and TOTP factors.
 
 All four are concatenated and gzipped into one file. Infrastructure tables (outbox, heartbeat, push subscriptions) are included, because leaving them out costs more effort than including them. **TOTP factors (`auth.mfa_factors`) are not included**: after a restore, the owner enrolls TOTP again. There is no Supabase Storage to back up, because the data model has no files.
 

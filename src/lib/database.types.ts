@@ -522,7 +522,9 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      export_all_data: { Args: Record<PropertyKey, never>; Returns: Json };
       heartbeat_age_seconds: { Args: Record<PropertyKey, never>; Returns: number };
+      last_backup_at: { Args: Record<PropertyKey, never>; Returns: string };
       log_as_needed_dose: {
         Args: { amount: number; stock_item_id: string };
         Returns: {
@@ -568,6 +570,7 @@ export type Database = {
           taken_at: string;
         }[];
       };
+      record_backup: { Args: Record<PropertyKey, never>; Returns: undefined };
       record_restock: {
         Args: {
           authorization_id?: string;
