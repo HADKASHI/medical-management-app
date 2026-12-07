@@ -21,6 +21,7 @@ vi.mock('@/features/doses/dueDoses', () => ({
   }),
   useTakeDoses: () => ({ mutate: takeDoses, isPending: false, error: null }),
   useSetDoseStatus: () => ({ mutate: vi.fn(), isPending: false, error: null }),
+  useSnoozeDose: () => ({ mutate: vi.fn(), isPending: false, error: null }),
 }));
 
 function setOnline(online: boolean) {
@@ -57,6 +58,7 @@ describe('OfflineGuard', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Offline');
     expect(screen.getByRole('button', { name: 'All taken' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Taken' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Snooze' })).toBeDisabled();
     expect(screen.getByText('Medication A')).toBeInTheDocument();
   });
 

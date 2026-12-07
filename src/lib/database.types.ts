@@ -135,6 +135,59 @@ export type Database = {
           },
         ];
       };
+      dose_reminder_doses: {
+        Row: {
+          dose_id: string;
+          dose_reminder_id: string;
+          owner_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          dose_id: string;
+          dose_reminder_id: string;
+          owner_id?: string;
+        };
+        Update: {
+          dose_id?: string;
+          dose_reminder_id?: string;
+          owner_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'dose_reminder_doses_dose_fkey';
+            columns: ['owner_id', 'dose_id'];
+            isOneToOne: false;
+            referencedRelation: 'doses';
+            referencedColumns: ['owner_id', 'id'];
+          },
+          {
+            foreignKeyName: 'dose_reminder_doses_reminder_fkey';
+            columns: ['owner_id', 'dose_reminder_id'];
+            isOneToOne: false;
+            referencedRelation: 'dose_reminders';
+            referencedColumns: ['owner_id', 'id'];
+          },
+        ];
+      };
+      dose_reminders: {
+        Row: {
+          id: string;
+          owner_id: string;
+          sent_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          owner_id?: string;
+          sent_at?: string;
+        };
+        Update: {
+          id?: string;
+          owner_id?: string;
+          sent_at?: string;
+        };
+        Relationships: [];
+      };
       dose_schedules: {
         Row: {
           created_at: string;
@@ -219,7 +272,9 @@ export type Database = {
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
+          next_reminder_at: string | null;
           owner_id: string;
+          reminded_at: string | null;
           status: Database['public']['Enums']['dose_status'];
           status_changed_at: string;
           stock_item_id: string;
@@ -231,7 +286,9 @@ export type Database = {
           dose_schedule_id?: string | null;
           due_at?: string | null;
           id?: string;
+          next_reminder_at?: string | null;
           owner_id?: string;
+          reminded_at?: string | null;
           status?: Database['public']['Enums']['dose_status'];
           status_changed_at?: string;
           stock_item_id: string;
@@ -242,7 +299,9 @@ export type Database = {
           dose_schedule_id?: string | null;
           due_at?: string | null;
           id?: string;
+          next_reminder_at?: string | null;
           owner_id?: string;
+          reminded_at?: string | null;
           status?: Database['public']['Enums']['dose_status'];
           status_changed_at?: string;
           stock_item_id?: string;
@@ -577,6 +636,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      badge_count: { Args: Record<PropertyKey, never>; Returns: number };
       cancel_appointment: {
         Args: { appointment_id: string };
         Returns: {
@@ -656,7 +716,9 @@ export type Database = {
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
+          next_reminder_at: string | null;
           owner_id: string;
+          reminded_at: string | null;
           status: Database['public']['Enums']['dose_status'];
           status_changed_at: string;
           stock_item_id: string;
@@ -817,7 +879,31 @@ export type Database = {
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
+          next_reminder_at: string | null;
           owner_id: string;
+          reminded_at: string | null;
+          status: Database['public']['Enums']['dose_status'];
+          status_changed_at: string;
+          stock_item_id: string;
+          taken_at: string | null;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'doses';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      snooze_dose: {
+        Args: { dose_id: string };
+        Returns: {
+          amount: number;
+          dose_schedule_id: string | null;
+          due_at: string | null;
+          id: string;
+          next_reminder_at: string | null;
+          owner_id: string;
+          reminded_at: string | null;
           status: Database['public']['Enums']['dose_status'];
           status_changed_at: string;
           stock_item_id: string;
@@ -846,7 +932,9 @@ export type Database = {
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
+          next_reminder_at: string | null;
           owner_id: string;
+          reminded_at: string | null;
           status: Database['public']['Enums']['dose_status'];
           status_changed_at: string;
           stock_item_id: string;

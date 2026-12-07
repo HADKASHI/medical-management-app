@@ -9,13 +9,22 @@ const doses: DueDose[] = [
   dueDose({ id: 'd2', due_at: '2026-01-05T06:00:00Z', name: 'Medication B', amount: 2 }),
 ];
 
+// The push "r1" was about Medication B only.
+const pushDoses: Record<string, DueDose[]> = { r1: [doses[1]!] };
+
 const takeDoses = vi.fn();
 const setDoseStatus = vi.fn();
+const snoozeDose = vi.fn();
 
 vi.mock('@/features/doses/dueDoses', () => ({
-  useDueDoses: () => ({ data: doses, isPending: false, error: null }),
+  useDueDoses: (reminderId?: string) => ({
+    data: reminderId ? (pushDoses[reminderId] ?? []) : doses,
+    isPending: false,
+    error: null,
+  }),
   useTakeDoses: () => ({ mutate: takeDoses, isPending: false, error: null }),
   useSetDoseStatus: () => ({ mutate: setDoseStatus, isPending: false, error: null }),
+  useSnoozeDose: () => ({ mutate: snoozeDose, isPending: false, error: null }),
 }));
 
 function dueDose({
@@ -32,9 +41,9 @@ function dueDose({
   return { id, due_at, amount, stock_item: { name, strength: null, unit: 'pill' } };
 }
 
-function renderPage() {
+function renderPage(path = '/due-doses') {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <DueDosesPage />
     </MemoryRouter>,
   );
@@ -65,5 +74,32 @@ describe('Due Doses', () => {
       { doseId: 'd2', status: 'skipped' },
       expect.anything(),
     );
+  });
+
+  it("lists only that push's still-pending Doses when opened from a Reminder", () => {
+    renderPage('/due-doses?reminder=r1');
+
+    const list = screen.getByRole('list', { name: 'Pending Doses' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.getAttribute('aria-label')),
+    ).toEqual(['Medication B']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'All taken' }));
+    expect(takeDoses).toHaveBeenLastCalledWith(['d2'], expect.anything());
+    expect(screen.getByRole('link', { name: 'All due Doses' })).toHaveAttribute(
+      'href',
+      '/due-doses',
+    );
+  });
+
+  it('snoozes one Dose', () => {
+    renderPage();
+
+    const first = screen.getByRole('listitem', { name: /Medication A/ });
+    fireEvent.click(within(first).getByRole('button', { name: 'Snooze' }));
+
+    expect(snoozeDose).toHaveBeenCalledWith('d1', expect.anything());
   });
 });

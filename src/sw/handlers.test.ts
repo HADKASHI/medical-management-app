@@ -76,6 +76,26 @@ describe('handlePush', () => {
       data: { url: '/' },
     });
   });
+
+  it('updates the Home Screen badge from the push', async () => {
+    const badge = { setAppBadge: vi.fn(async () => {}), clearAppBadge: vi.fn(async () => {}) };
+    const event = fakePushEvent(declarative({ title: 'Medication A due', app_badge: '3' }));
+
+    handlePush(event, { showNotification: vi.fn(async () => {}) }, badge);
+    await Promise.all(event.waited);
+
+    expect(badge.setAppBadge).toHaveBeenCalledWith(3);
+  });
+
+  it('clears the badge when the push says nothing is pending', async () => {
+    const badge = { setAppBadge: vi.fn(async () => {}), clearAppBadge: vi.fn(async () => {}) };
+    const event = fakePushEvent(declarative({ title: 'Medication A due', app_badge: '0' }));
+
+    handlePush(event, { showNotification: vi.fn(async () => {}) }, badge);
+    await Promise.all(event.waited);
+
+    expect(badge.clearAppBadge).toHaveBeenCalled();
+  });
 });
 
 describe('handleNotificationClick', () => {
