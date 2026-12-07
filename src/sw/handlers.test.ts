@@ -90,6 +90,30 @@ describe('handleNotificationClick', () => {
     expect(clients.openWindow).toHaveBeenCalledWith('/due-doses?from=push');
   });
 
+  it('tapping an Appointment Reminder opens the Appointment detail', async () => {
+    // As queued by app.send_appointment_reminders() and shown by handlePush.
+    const showNotification = vi.fn(async () => {});
+    const push = fakePushEvent(
+      declarative({
+        title: 'Appointment tomorrow at 10:30',
+        navigate: `${ORIGIN}/appointments/00000000-0000-4000-8000-000000000001`,
+        tag: 'outbox-2',
+      }),
+    );
+    handlePush(push, { showNotification });
+    await Promise.all(push.waited);
+    const [, options] = showNotification.mock.calls[0] as unknown as [string, { data: unknown }];
+
+    const clients = fakeClients();
+    const { event, waited } = fakeClickEvent(options.data);
+    handleNotificationClick(event, clients, ORIGIN);
+    await Promise.all(waited);
+
+    expect(clients.openWindow).toHaveBeenCalledWith(
+      '/appointments/00000000-0000-4000-8000-000000000001',
+    );
+  });
+
   it('closes the notification and opens an app path when no app window is open', async () => {
     const clients = fakeClients();
     const { event, waited } = fakeClickEvent({ url: '/reminders/1' });
