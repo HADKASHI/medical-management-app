@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a run on main mid-deploy (e.g. halfway through db push).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -63,3 +64,45 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Production deploy, only on push to main and only after every check passed.
+  # The frontend is deployed separately by Cloudflare's GitHub integration
+  # (see wrangler.toml at the repo root).
+  deploy:
+    name: Deploy (Supabase, keepalive Worker)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [checks, database, gitleaks]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Link the production Supabase project
+        run: pnpm supabase link --project-ref "$SUPABASE_PROJECT_REF"
+      - name: Apply migrations
+        run: pnpm supabase db push
+      - name: Deploy Edge Functions
+        run: |
+          if compgen -G "supabase/functions/*/index.ts" > /dev/null; then
+            pnpm supabase functions deploy --project-ref "$SUPABASE_PROJECT_REF"
+          else
+            echo "No Edge Functions yet; skipping."
+          fi
+      - name: Deploy the keepalive Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/keepalive
+          command: deploy --var SUPABASE_URL:https://${{ secrets.SUPABASE_PROJECT_REF }}.supabase.co

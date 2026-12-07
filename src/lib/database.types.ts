@@ -522,6 +522,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      heartbeat_age_seconds: { Args: Record<PropertyKey, never>; Returns: number };
       log_as_needed_dose: {
         Args: { amount: number; stock_item_id: string };
         Returns: {

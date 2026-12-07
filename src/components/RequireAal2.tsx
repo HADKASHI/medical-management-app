@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { currentAuthStep, getSupabase } from '@/lib/supabase';
+import { OfflineGuard } from './OfflineGuard';
 
 /**
  * Renders its children only for a session that passed TOTP (aal2); anything
  * less goes to Sign in. RLS enforces the same rule on every table, so this is
- * only about showing the right screen.
+ * only about showing the right screen. Signed-in screens are read-only offline
+ * (OfflineGuard).
  */
 export function RequireAal2({ children }: { children: ReactNode }) {
   const [state, setState] = useState<'checking' | 'allowed' | 'denied'>('checking');
@@ -26,5 +28,5 @@ export function RequireAal2({ children }: { children: ReactNode }) {
 
   if (state === 'checking') return null;
   if (state === 'denied') return <Navigate to="/sign-in" replace />;
-  return children;
+  return <OfflineGuard>{children}</OfflineGuard>;
 }

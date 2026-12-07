@@ -57,6 +57,18 @@ returns void
 language sql
 as $$ select tests.as_user('00000000-0000-4000-8000-00000000000b', 'stranger@example.com', 'aal2') $$;
 
+-- Anyone holding only the anon (publishable) key, e.g. the keepalive Worker.
+create or replace function tests.as_anon()
+returns void
+language plpgsql
+as $$
+begin
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  perform set_config('role', 'anon', true);
+end;
+$$;
+
 -- Builders: insert a valid row as the current role, taking only what the test
 -- cares about, and return its id. plpgsql so they bind late to the schema.
 
@@ -183,10 +195,11 @@ $$;
 grant execute on all functions in schema tests to anon, authenticated, service_role;
 
 begin;
-select plan(4);
+select plan(5);
 select has_function('tests', 'at', array['timestamp with time zone'], 'tests.at(timestamptz) exists');
 select has_function('tests', 'as_owner', 'tests.as_owner() exists');
 select has_function('tests', 'as_owner_aal1', 'tests.as_owner_aal1() exists');
 select has_function('tests', 'as_stranger', 'tests.as_stranger() exists');
+select has_function('tests', 'as_anon', 'tests.as_anon() exists');
 select * from finish();
 rollback;
