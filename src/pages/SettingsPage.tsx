@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { BackupSection } from '@/features/backups/BackupSection';
 import { BackupAuthenticator } from '@/features/settings/BackupAuthenticator';
 import { LeadTimesForm } from '@/features/settings/LeadTimesForm';
 import { useSaveLeadDays, useSettings } from '@/features/settings/settings';
@@ -35,6 +36,7 @@ export function SettingsPage() {
       <h1 className="text-2xl font-semibold">Settings</h1>
       <LeadTimesSection />
       <BackupAuthenticator />
+      <BackupSection />
       <h2 className="text-lg font-semibold">Session</h2>
       <button
         type="button"
