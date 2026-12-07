@@ -82,7 +82,7 @@ Production data never goes to the local dev stack, to CI, or to an AI tool's con
 
 ## Admin accounts
 
-Whoever controls these accounts controls the data or its delivery path, so each needs 2FA: **Supabase, GitHub, Cloudflare, Resend**, and the **personal email account** used for password reset.
+Whoever controls these accounts controls the data or its delivery path, so each needs 2FA: **Supabase, GitHub, Cloudflare, Resend**, and the **personal email account** used for password reset. The Resend account is registered on the owner's **work address** ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)), so its recovery depends on the work mailbox. The employer's systems can see Resend's account emails, but never appointment details.
 
 ## Threat list
 
@@ -97,6 +97,7 @@ Whoever controls these accounts controls the data or its delivery path, so each 
 | Admin account takeover | 2FA on all admin accounts | recover the account, rotate every secret it held |
 | Shoulder-surfing the lock screen | minimal push text; Show Previews → When Unlocked | none needed |
 | Employer reading the calendar | neutral, detail-free invites | none needed |
+| Work mailbox lost (leaving the job, IT disables it) | invites are only needed while employed | keepalive alerts stop reaching the owner, so Supabase's pause-warning email to the personal address is the remaining alarm; move Resend to a personal address with an own domain if alerts are still wanted |
 
 ## Accepted risks
 

@@ -1,6 +1,6 @@
 # Stack
 
-The technology choices for the app, decided in [Stack choice](https://github.com/HADKASHI/medical-management-app/issues/6). Domain terms follow [GLOSSARY.md](../../GLOSSARY.md); the domain schema is in [data-model.md](data-model.md). Lock-in decisions are recorded in [ADR 0003](../adr/0003-supabase-free-with-external-keepalive.md) and [ADR 0004](../adr/0004-domain-logic-in-postgres-with-outbox.md).
+The technology choices for the app, decided in [Stack choice](https://github.com/HADKASHI/medical-management-app/issues/6). Domain terms follow [GLOSSARY.md](../../GLOSSARY.md); the domain schema is in [data-model.md](data-model.md). Lock-in decisions are recorded in [ADR 0003](../adr/0003-supabase-free-with-external-keepalive.md), [ADR 0004](../adr/0004-domain-logic-in-postgres-with-outbox.md) and [ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md).
 
 ```mermaid
 flowchart LR
@@ -49,8 +49,8 @@ flowchart LR
 | Backend | Supabase Free, Frankfurt (`eu-central-1`): Postgres, Auth, pg_cron, Edge Functions |
 | Business rules | Postgres: RLS, RPC functions, pg_cron SQL ([ADR 0004](../adr/0004-domain-logic-in-postgres-with-outbox.md)) |
 | Push | Web Push with VAPID via `@negrel/webpush` in an Edge Function; Declarative Web Push payloads |
-| Invite email | Resend HTTP API; Mailgun (raw MIME) as fallback |
-| Domain | One `.com` at Cloudflare Registrar |
+| Invite email | Resend HTTP API from Resend's test sender `onboarding@resend.dev` ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)) |
+| Domain | None: the frontend is served from its `*.workers.dev` address |
 | Auth | Supabase email + password + enforced TOTP MFA (RLS `aal2`), sign-up disabled |
 | Keepalive | Per-minute heartbeat row + daily Cloudflare Worker check ([ADR 0003](../adr/0003-supabase-free-with-external-keepalive.md)) |
 | Monitoring | Outbox failure tracking + in-app banner; Supabase logs; no Sentry |
@@ -107,17 +107,18 @@ Not part of the domain model; owned by the stack.
 ### Invite email
 
 - iMIP invites (per [ADR 0001](../adr/0001-work-calendar-via-email-invites.md)) sent by the sender Edge Function through the **Resend HTTP API** (Edge Functions block outbound SMTP).
-- **Mailgun** (`/v3/{domain}/messages.mime`, raw MIME) is the fallback if Exchange won't treat Resend's message as an invite; the choice is made during the build's invite check.
-- Sender address on a `cal.` subdomain of our own domain, with SPF, DKIM and DMARC (`p=none`).
+- **Sender:** `onboarding@resend.dev`, Resend's built-in sender, with no domain of our own ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)). It only delivers to the Resend account's own address, so the Resend account is registered on the owner's **work address**.
+- **Message shape** (proven in work Outlook, [#33](https://github.com/HADKASHI/medical-management-app/issues/33)): a short text body plus the attachment `invite.ics` with `content_type: text/calendar; charset=UTF-8; method=REQUEST` (or `method=CANCEL`). The ICS has `ORGANIZER` = the sender, one `ATTENDEE` (the work address, `RSVP=TRUE`), the stable `UID`, `SEQUENCE`, `DTSTAMP`, `DTSTART`/`DTEND` in UTC, `STATUS` and `TRANSP:OPAQUE`.
+- **If Resend limits the test sender:** buy a `.com`, verify a `cal.` subdomain in Resend with SPF, DKIM and DMARC (`p=none`), switch the `from` address, and re-scope the Copilot instruction.
 
 ### Secrets
 
 | secret | where |
 |---|---|
-| VAPID private key, Resend API key | Supabase Edge Function secrets |
-| VAPID public key, Supabase URL, anon key | frontend build-time env vars (public by design) |
-| Supabase access token, Cloudflare API token | GitHub Actions secrets |
-| Keepalive Worker's Supabase anon key (no service key) and Resend key | Cloudflare Worker secrets |
+| `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY` (base64url, web-push format), `VAPID_SUBJECT` (`mailto:`), `RESEND_API_KEY` | Supabase Edge Function secrets |
+| `VITE_VAPID_PUBLIC_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | frontend build-time env vars in Cloudflare (public by design) |
+| `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub Actions secrets (the project ref and account ID are secrets so public Actions logs mask them) |
+| Keepalive Worker's Supabase anon key (no service key) and its own Resend key | Cloudflare Worker secrets |
 | `SUPABASE_DB_URL` (`postgres`, session pooler) for backups | Actions secret in the private `medical-management-backups` repo only |
 
 Supabase Vault is not used: with Graph ruled out there are no runtime-issued tokens to store.
@@ -135,7 +136,7 @@ Supabase Vault is not used: with Graph ruled out there are no runtime-issued tok
 Free projects pause after 7 days of low activity, and a paused project silently stops pg_cron. See [ADR 0003](../adr/0003-supabase-free-with-external-keepalive.md).
 
 1. The per-minute pg_cron job writes the `heartbeat` row.
-2. A **Cloudflare Worker on a daily Cron Trigger** (`workers/keepalive`) calls a small Supabase endpoint that runs a real query and returns the heartbeat's age. On an error or a heartbeat older than a few minutes, it emails the owner through Resend.
+2. A **Cloudflare Worker on a daily Cron Trigger** (`workers/keepalive`) calls a small Supabase endpoint that runs a real query and returns the heartbeat's age. On an error or a heartbeat older than a few minutes, it emails the owner through Resend. With the test sender ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)) the alert can only go to the work address.
 3. Supabase's own pause-warning email is the last-resort alarm.
 
 A scheduled GitHub Action is **not** used: GitHub disables scheduled workflows in repos with no activity for 60 days.
@@ -182,16 +183,23 @@ GitHub Actions:
 
 ## Owner checklist (purchases and sign-ups)
 
-To do by the owner before or at the start of the build. Nothing here has been bought or created yet.
+Done by the owner in [#26](https://github.com/HADKASHI/medical-management-app/issues/26), [#28](https://github.com/HADKASHI/medical-management-app/issues/28) and [#33](https://github.com/HADKASHI/medical-management-app/issues/33). Nothing was bought: there is no domain ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)).
 
-1. **Domain:** create a Cloudflare account and buy one `.com` at Cloudflare Registrar (about US$10.50/year).
-2. **Supabase:** create a free account and a project in **Frankfurt (`eu-central-1`)**. Create the owner's user, then turn off public sign-ups.
-3. **Resend:** create a free account, add the `cal.` subdomain, and add its SPF and DKIM DNS records in Cloudflare. Add a DMARC `p=none` record.
-4. **Mailgun:** only if the build's invite check needs the fallback.
-5. **Cloudflare:** connect the GitHub repo for frontend deploys and create an API token for `wrangler`.
-6. **GitHub:** add the Supabase access token and Cloudflare API token as Actions secrets.
-7. **VAPID keys:** generate a key pair; put the private key in Supabase function secrets and the public key in the frontend env.
-8. **Work Outlook:** keep the Copilot calendar instruction scoped to the app's sender address (ADR 0001).
-9. **2FA everywhere:** turn on 2FA for Supabase, GitHub, Cloudflare, Resend and the personal email used for password reset; enroll two TOTP factors in the app (one kept offline); set iOS Show Previews to When Unlocked for the app ([privacy-security.md](privacy-security.md)).
-10. **GitHub:** turn on secret scanning and push protection for the repo.
-11. **Backups:** create the private `medical-management-backups` repo, generate an age key pair (public key in that repo; private key in a password-manager note plus a printed copy), add `SUPABASE_DB_URL` there, and run the first restore drill at go-live ([backups-export.md](backups-export.md#owner-checklist)).
+1. **Supabase:** a free project in **Frankfurt (`eu-central-1`)**; the owner's user is created and public sign-ups are off.
+2. **Cloudflare:** an account and an API token for `wrangler`.
+3. **GitHub:** the Actions secrets in the table above; secret scanning and push protection are on.
+4. **Resend:** a free account on the owner's work address, using the test sender; the Copilot calendar instruction in work Outlook is scoped to `onboarding@resend.dev` ([ADR 0001](../adr/0001-work-calendar-via-email-invites.md)).
+5. **VAPID keys:** a key pair in the Supabase Edge Function secrets; the public key is kept for the frontend env.
+6. **2FA:** on for Supabase (through GitHub sign-in), GitHub, Cloudflare, Resend and the personal email used for password reset.
+7. **Backups:** the private `medical-management-backups` repo with `SUPABASE_DB_URL` and the age public key in `age-recipients.txt`; the private key is a password-manager note plus a printed copy ([backups-export.md](backups-export.md#owner-checklist)).
+
+Still to do by the owner, in the production deploy slice ([#27](https://github.com/HADKASHI/medical-management-app/issues/27)) once its wrangler config exists:
+
+- connect the GitHub repo to Cloudflare for frontend deploys, and set the `VITE_*` build vars;
+- create a second Resend key for the keepalive Worker's secrets.
+
+At go-live:
+
+- enroll two TOTP factors in the app (one kept offline);
+- set iOS Show Previews to When Unlocked for the app ([privacy-security.md](privacy-security.md));
+- run the first restore drill.

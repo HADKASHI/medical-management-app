@@ -10,6 +10,6 @@ Appointments must block the owner's work free/busy, but the work Microsoft 365 t
 
 ## Consequences
 
-- The app needs a stable sender on our own domain (the Copilot rule is scoped to it) and an email-sending service.
+- The app needs a stable sender (the Copilot rule is scoped to it) and an email-sending service. It uses Resend's test sender with no domain of our own; see [ADR 0005](0005-invites-from-resend-test-sender-no-domain.md).
 - The app can't tell whether an invite was accepted. If the Copilot instruction is removed or changes behaviour, invites just wait in the inbox for a manual accept.
-- Whether updates and cancellations are applied through the instruction is still to be confirmed during the build.
+- Updates (higher `SEQUENCE`) and cancellations (`METHOD:CANCEL`) are applied through the instruction. A proof of concept in work Outlook confirmed this before the build ([#33](https://github.com/HADKASHI/medical-management-app/issues/33)), and the invite slices re-check it with the app's own messages.
