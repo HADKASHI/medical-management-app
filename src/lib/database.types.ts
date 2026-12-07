@@ -399,17 +399,20 @@ export type Database = {
           authorization_lead_days: number[];
           daily_alert_time: string;
           owner_id: string;
+          work_calendar_email: string | null;
         };
         ComputedFields: never;
         Insert: {
           authorization_lead_days?: number[];
           daily_alert_time?: string;
           owner_id?: string;
+          work_calendar_email?: string | null;
         };
         Update: {
           authorization_lead_days?: number[];
           daily_alert_time?: string;
           owner_id?: string;
+          work_calendar_email?: string | null;
         };
         Relationships: [];
       };
