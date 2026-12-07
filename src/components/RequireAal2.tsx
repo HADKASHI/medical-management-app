@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
+import { DeliveryProblemsBanner } from '@/features/push/DeliveryProblemsBanner';
 import { currentAuthStep, getSupabase } from '@/lib/supabase';
 import { OfflineGuard } from './OfflineGuard';
 
@@ -7,7 +8,8 @@ import { OfflineGuard } from './OfflineGuard';
  * Renders its children only for a session that passed TOTP (aal2); anything
  * less goes to Sign in. RLS enforces the same rule on every table, so this is
  * only about showing the right screen. Signed-in screens are read-only offline
- * (OfflineGuard).
+ * (OfflineGuard). A "Delivery problems" banner shows above every signed-in
+ * screen while a push or invite has permanently failed.
  */
 export function RequireAal2({ children }: { children: ReactNode }) {
   const [state, setState] = useState<'checking' | 'allowed' | 'denied'>('checking');
@@ -28,5 +30,10 @@ export function RequireAal2({ children }: { children: ReactNode }) {
 
   if (state === 'checking') return null;
   if (state === 'denied') return <Navigate to="/sign-in" replace />;
-  return <OfflineGuard>{children}</OfflineGuard>;
+  return (
+    <OfflineGuard>
+      <DeliveryProblemsBanner />
+      {children}
+    </OfflineGuard>
+  );
 }

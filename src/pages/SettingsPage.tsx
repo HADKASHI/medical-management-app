@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { NotificationsSection } from '@/features/push/NotificationsSection';
+import { browserPushCleanup } from '@/features/push/pushQueries';
 import { BackupAuthenticator } from '@/features/settings/BackupAuthenticator';
 import { LeadTimesForm } from '@/features/settings/LeadTimesForm';
 import { useSaveLeadDays, useSettings } from '@/features/settings/settings';
@@ -19,7 +21,12 @@ export function SettingsPage() {
     setError(null);
     try {
       await signOut(
-        { auth: getSupabase().auth, queryClient, persister: queryCachePersister },
+        {
+          auth: getSupabase().auth,
+          queryClient,
+          persister: queryCachePersister,
+          push: browserPushCleanup,
+        },
         { everywhere },
       );
       navigate('/sign-in', { replace: true });
@@ -33,6 +40,7 @@ export function SettingsPage() {
   return (
     <main className="mx-auto max-w-xl space-y-4 p-4">
       <h1 className="text-2xl font-semibold">Settings</h1>
+      <NotificationsSection />
       <LeadTimesSection />
       <BackupAuthenticator />
       <h2 className="text-lg font-semibold">Session</h2>

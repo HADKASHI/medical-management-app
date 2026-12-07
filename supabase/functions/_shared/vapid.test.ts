@@ -35,7 +35,12 @@ describe('vapidJwks', () => {
     );
 
     expect(
-      await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, keys.pair.publicKey, signature, data),
+      await crypto.subtle.verify(
+        { name: 'ECDSA', hash: 'SHA-256' },
+        keys.pair.publicKey,
+        signature,
+        data,
+      ),
     ).toBe(true);
     expect(
       await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKey, signature, data),
