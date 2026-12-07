@@ -65,8 +65,7 @@ describe('Work Calendar Invite email', () => {
         'DTEND:20260312T091500Z',
         'SUMMARY:Personal appointment',
         'ORGANIZER:mailto:onboarding@resend.dev',
-        'ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:user@e',
-        ' xample.com',
+        'ATTENDEE;RSVP=TRUE:mailto:user@example.com',
         'STATUS:CONFIRMED',
         'TRANSP:OPAQUE',
         'END:VEVENT',
@@ -75,6 +74,72 @@ describe('Work Calendar Invite email', () => {
       ].join('\r\n'),
     );
     expect(ics.content).not.toMatch(/LOCATION|DESCRIPTION/);
+  });
+
+  // #33: REQUEST seq 1 with a new time moved the existing event in work Outlook.
+  it('the update ICS keeps the UID with SEQUENCE+1 and the new buffered times', async () => {
+    const { sent } = await sendInvite({
+      ...request,
+      sequence: 1,
+      starts_at: '2026-03-12T08:40:00Z',
+      ends_at: '2026-03-12T10:15:00Z',
+      dtstamp: '2026-03-11T07:00:00Z',
+    });
+
+    const ics = sent[0]!.attachments![0]!;
+    expect(ics.contentType).toBe('text/calendar; charset=UTF-8; method=REQUEST');
+    expect(ics.content).toContain(
+      [
+        'METHOD:REQUEST',
+        'BEGIN:VEVENT',
+        'UID:6f1c1f8e-3f0a-4d38-9b52-0d4c5e0a7b11',
+        'SEQUENCE:1',
+        'DTSTAMP:20260311T070000Z',
+        'DTSTART:20260312T084000Z',
+        'DTEND:20260312T101500Z',
+      ].join('\r\n'),
+    );
+    expect(ics.content).toContain('\r\nSTATUS:CONFIRMED\r\n');
+  });
+
+  // #33: CANCEL seq 2 removed the event in work Outlook.
+  it('the CANCEL ICS has METHOD:CANCEL, STATUS:CANCELLED, the UID and the bumped SEQUENCE', async () => {
+    const { sent } = await sendInvite({
+      ...request,
+      method: 'CANCEL',
+      sequence: 2,
+      dtstamp: '2026-03-11T08:00:00Z',
+    });
+
+    const message = sent[0]!;
+    expect(message.to).toBe('user@example.com');
+    expect(message.subject).toBe('Personal appointment');
+    const ics = message.attachments![0]!;
+    expect(ics.filename).toBe('invite.ics');
+    expect(ics.contentType).toBe('text/calendar; charset=UTF-8; method=CANCEL');
+    expect(ics.content).toBe(
+      [
+        'BEGIN:VCALENDAR',
+        'PRODID:-//medical-management-app//Work Calendar Invite//EN',
+        'VERSION:2.0',
+        'CALSCALE:GREGORIAN',
+        'METHOD:CANCEL',
+        'BEGIN:VEVENT',
+        'UID:6f1c1f8e-3f0a-4d38-9b52-0d4c5e0a7b11',
+        'SEQUENCE:2',
+        'DTSTAMP:20260311T080000Z',
+        'DTSTART:20260312T074000Z',
+        'DTEND:20260312T091500Z',
+        'SUMMARY:Personal appointment',
+        'ORGANIZER:mailto:onboarding@resend.dev',
+        'ATTENDEE;RSVP=TRUE:mailto:user@example.com',
+        'STATUS:CANCELLED',
+        'TRANSP:OPAQUE',
+        'END:VEVENT',
+        'END:VCALENDAR',
+        '',
+      ].join('\r\n'),
+    );
   });
 
   it('an invite row that is not an invite payload is recorded as an error, not sent', async () => {

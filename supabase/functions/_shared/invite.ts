@@ -103,7 +103,7 @@ export function buildIcs(invite: InvitePayload, organizer: string = INVITE_SENDE
     `DTEND:${icsTime(invite.ends_at)}`,
     `SUMMARY:${escapeText(invite.summary)}`,
     `ORGANIZER:mailto:${organizer}`,
-    `ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${invite.to}`,
+    `ATTENDEE;RSVP=TRUE:mailto:${invite.to}`,
     `STATUS:${invite.method === 'CANCEL' ? 'CANCELLED' : 'CONFIRMED'}`,
     'TRANSP:OPAQUE',
     'END:VEVENT',
