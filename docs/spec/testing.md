@@ -87,4 +87,4 @@ Run on the owner's iPhone before the first release and after changes to push, th
 - [ ] Enable notifications from a tap; Settings → "Send test notification" arrives.
 - [ ] A real Dose Reminder arrives on time; tapping it opens Due Doses; Taken reduces stock.
 - [ ] The Home Screen badge shows pending Doses plus Alerts.
-- [ ] A new Appointment's invite lands on the work calendar; editing it updates the event and deleting it removes it.
+- [ ] A new Appointment's invite lands on the work calendar; editing its time or a Travel Buffer moves the event (no duplicate); editing only its notes changes nothing; cancelling it, deleting it or turning "send to work calendar" off removes the event; turning it back on adds it again.
