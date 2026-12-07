@@ -21,6 +21,7 @@
     "e2e",
     "workers",
     "supabase/functions/_shared/sender*.ts",
+    "supabase/functions/_shared/invite*.ts",
     "supabase/functions/_shared/vapid*.ts"
   ]
 }
