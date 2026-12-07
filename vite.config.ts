@@ -2,36 +2,56 @@
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { headersFile } from './src/lib/securityHeaders';
 
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
-  },
-  test: {
-    projects: [
-      {
-        extends: true,
-        test: {
-          name: 'node',
-          environment: 'node',
-          include: [
-            'src/**/*.test.ts',
-            'supabase/functions/**/*.test.ts',
-            'workers/**/*.test.ts',
-          ],
+// Writes dist/_headers (CSP, Referrer-Policy, nosniff) for Cloudflare's static
+// assets, with the Supabase URL from the build env.
+function securityHeaders(supabaseUrl: string | undefined): Plugin {
+  return {
+    name: 'security-headers',
+    apply: 'build',
+    generateBundle() {
+      if (!supabaseUrl) {
+        this.warn('VITE_SUPABASE_URL is not set: no _headers file written');
+        return;
+      }
+      this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile(supabaseUrl) });
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  return {
+    plugins: [react(), tailwindcss(), securityHeaders(env.VITE_SUPABASE_URL)],
+    resolve: {
+      alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    },
+    test: {
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: 'node',
+            environment: 'node',
+            include: [
+              'src/**/*.test.ts',
+              'supabase/functions/**/*.test.ts',
+              'workers/**/*.test.ts',
+            ],
+          },
         },
-      },
-      {
-        extends: true,
-        test: {
-          name: 'jsdom',
-          environment: 'jsdom',
-          include: ['src/**/*.test.tsx'],
-          setupFiles: ['./src/test/setup.ts'],
+        {
+          extends: true,
+          test: {
+            name: 'jsdom',
+            environment: 'jsdom',
+            include: ['src/**/*.test.tsx'],
+            setupFiles: ['./src/test/setup.ts'],
+          },
         },
-      },
-    ],
-  },
+      ],
+    },
+  };
 });
