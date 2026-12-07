@@ -34,17 +34,32 @@ function fakeClients(windows: WindowClientLike[] = []) {
   };
 }
 
+const ORIGIN = 'https://app.example.com';
+
+// The sender's Declarative Web Push payload (supabase/functions/_shared/sender.ts).
+function declarative(notification: Record<string, unknown>) {
+  return { web_push: 8030, notification };
+}
+
 describe('handlePush', () => {
-  it('shows a notification with the payload title, body and url', async () => {
+  it('shows the Declarative Web Push notification with its title, body, tag and url', async () => {
     const showNotification = vi.fn(async () => {});
-    const event = fakePushEvent({ title: 'Medication A', body: 'Dose due', url: '/reminders/1' });
+    const event = fakePushEvent(
+      declarative({
+        title: 'Medication A due',
+        body: 'Morning',
+        navigate: `${ORIGIN}/due-doses`,
+        tag: 'outbox-1',
+      }),
+    );
 
     handlePush(event, { showNotification });
     await Promise.all(event.waited);
 
-    expect(showNotification).toHaveBeenCalledWith('Medication A', {
-      body: 'Dose due',
-      data: { url: '/reminders/1' },
+    expect(showNotification).toHaveBeenCalledWith('Medication A due', {
+      body: 'Morning',
+      tag: 'outbox-1',
+      data: { url: `${ORIGIN}/due-doses` },
     });
   });
 
@@ -57,17 +72,29 @@ describe('handlePush', () => {
 
     expect(showNotification).toHaveBeenCalledWith(DEFAULT_TITLE, {
       body: undefined,
+      tag: undefined,
       data: { url: '/' },
     });
   });
 });
 
 describe('handleNotificationClick', () => {
-  it('closes the notification and opens its url when no app window is open', async () => {
+  it('notificationclick opens the URL in the payload', async () => {
+    const clients = fakeClients();
+    const { event, waited } = fakeClickEvent({ url: `${ORIGIN}/due-doses?from=push` });
+
+    handleNotificationClick(event, clients, ORIGIN);
+    await Promise.all(waited);
+
+    expect(event.notification.close).toHaveBeenCalled();
+    expect(clients.openWindow).toHaveBeenCalledWith('/due-doses?from=push');
+  });
+
+  it('closes the notification and opens an app path when no app window is open', async () => {
     const clients = fakeClients();
     const { event, waited } = fakeClickEvent({ url: '/reminders/1' });
 
-    handleNotificationClick(event, clients);
+    handleNotificationClick(event, clients, ORIGIN);
     await Promise.all(waited);
 
     expect(event.notification.close).toHaveBeenCalled();
@@ -79,7 +106,7 @@ describe('handleNotificationClick', () => {
     const clients = fakeClients([window]);
     const { event, waited } = fakeClickEvent({ url: '/reminders/1' });
 
-    handleNotificationClick(event, clients);
+    handleNotificationClick(event, clients, ORIGIN);
     await Promise.all(waited);
 
     expect(window.navigate).toHaveBeenCalledWith('/reminders/1');
@@ -88,11 +115,16 @@ describe('handleNotificationClick', () => {
   });
 
   it('opens the home screen for a missing or off-site url', async () => {
-    for (const data of [undefined, { url: 'https://example.com/x' }, { url: '//example.com' }]) {
+    for (const data of [
+      undefined,
+      { url: 'https://example.com/x' },
+      { url: '//example.com' },
+      { url: 'javascript:alert(1)' },
+    ]) {
       const clients = fakeClients();
       const { event, waited } = fakeClickEvent(data);
 
-      handleNotificationClick(event, clients);
+      handleNotificationClick(event, clients, ORIGIN);
       await Promise.all(waited);
 
       expect(clients.openWindow).toHaveBeenCalledWith('/');
@@ -107,6 +139,7 @@ describe('registerHandlers', () => {
       addEventListener: (type: string, listener: (event: never) => void) =>
         void listeners.set(type, listener),
       registration: { showNotification: vi.fn(async () => {}) },
+      location: { origin: ORIGIN },
       clients: fakeClients(),
     };
 
@@ -114,7 +147,7 @@ describe('registerHandlers', () => {
 
     expect([...listeners.keys()].sort()).toEqual(['notificationclick', 'push']);
 
-    const push = fakePushEvent({ title: 'Medication A' });
+    const push = fakePushEvent(declarative({ title: 'Medication A', navigate: `${ORIGIN}/` }));
     listeners.get('push')!(push as never);
     await Promise.all(push.waited);
     expect(scope.registration.showNotification).toHaveBeenCalled();
