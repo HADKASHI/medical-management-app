@@ -15,5 +15,13 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "e2e"]
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "e2e",
+    "workers",
+    "supabase/functions/_shared/sender*.ts",
+    "supabase/functions/_shared/invite*.ts",
+    "supabase/functions/_shared/vapid*.ts"
+  ]
 }

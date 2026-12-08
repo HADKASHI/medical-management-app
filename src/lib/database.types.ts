@@ -16,6 +16,7 @@ export type Database = {
           invite_uid: string;
           location: string | null;
           notes: string | null;
+          on_work_calendar: boolean;
           owner_id: string;
           provider: string | null;
           send_to_work_calendar: boolean;
@@ -37,6 +38,7 @@ export type Database = {
           invite_uid?: string;
           location?: string | null;
           notes?: string | null;
+          on_work_calendar?: boolean;
           owner_id?: string;
           provider?: string | null;
           send_to_work_calendar?: boolean;
@@ -56,6 +58,7 @@ export type Database = {
           invite_uid?: string;
           location?: string | null;
           notes?: string | null;
+          on_work_calendar?: boolean;
           owner_id?: string;
           provider?: string | null;
           send_to_work_calendar?: boolean;
@@ -131,6 +134,59 @@ export type Database = {
             referencedColumns: ['owner_id', 'id'];
           },
         ];
+      };
+      dose_reminder_doses: {
+        Row: {
+          dose_id: string;
+          dose_reminder_id: string;
+          owner_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          dose_id: string;
+          dose_reminder_id: string;
+          owner_id?: string;
+        };
+        Update: {
+          dose_id?: string;
+          dose_reminder_id?: string;
+          owner_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'dose_reminder_doses_dose_fkey';
+            columns: ['owner_id', 'dose_id'];
+            isOneToOne: false;
+            referencedRelation: 'doses';
+            referencedColumns: ['owner_id', 'id'];
+          },
+          {
+            foreignKeyName: 'dose_reminder_doses_reminder_fkey';
+            columns: ['owner_id', 'dose_reminder_id'];
+            isOneToOne: false;
+            referencedRelation: 'dose_reminders';
+            referencedColumns: ['owner_id', 'id'];
+          },
+        ];
+      };
+      dose_reminders: {
+        Row: {
+          id: string;
+          owner_id: string;
+          sent_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          owner_id?: string;
+          sent_at?: string;
+        };
+        Update: {
+          id?: string;
+          owner_id?: string;
+          sent_at?: string;
+        };
+        Relationships: [];
       };
       dose_schedules: {
         Row: {
@@ -216,7 +272,9 @@ export type Database = {
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
+          next_reminder_at: string | null;
           owner_id: string;
+          reminded_at: string | null;
           status: Database['public']['Enums']['dose_status'];
           status_changed_at: string;
           stock_item_id: string;
@@ -228,7 +286,9 @@ export type Database = {
           dose_schedule_id?: string | null;
           due_at?: string | null;
           id?: string;
+          next_reminder_at?: string | null;
           owner_id?: string;
+          reminded_at?: string | null;
           status?: Database['public']['Enums']['dose_status'];
           status_changed_at?: string;
           stock_item_id: string;
@@ -239,7 +299,9 @@ export type Database = {
           dose_schedule_id?: string | null;
           due_at?: string | null;
           id?: string;
+          next_reminder_at?: string | null;
           owner_id?: string;
+          reminded_at?: string | null;
           status?: Database['public']['Enums']['dose_status'];
           status_changed_at?: string;
           stock_item_id?: string;
@@ -261,6 +323,89 @@ export type Database = {
             referencedColumns: ['owner_id', 'id'];
           },
         ];
+      };
+      outbox: {
+        Row: {
+          attempts: number;
+          claimed_at: string | null;
+          created_at: string;
+          failed_at: string | null;
+          id: string;
+          kind: Database['public']['Enums']['outbox_kind'];
+          last_error: string | null;
+          next_attempt_at: string;
+          owner_id: string;
+          payload: NonNullable<Json>;
+          sent_at: string | null;
+          status: Database['public']['Enums']['outbox_status'];
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          claimed_at?: string | null;
+          created_at?: string;
+          failed_at?: string | null;
+          id?: string;
+          kind: Database['public']['Enums']['outbox_kind'];
+          last_error?: string | null;
+          next_attempt_at?: string;
+          owner_id?: string;
+          payload: NonNullable<Json>;
+          sent_at?: string | null;
+          status?: Database['public']['Enums']['outbox_status'];
+        };
+        Update: {
+          attempts?: number;
+          claimed_at?: string | null;
+          created_at?: string;
+          failed_at?: string | null;
+          id?: string;
+          kind?: Database['public']['Enums']['outbox_kind'];
+          last_error?: string | null;
+          next_attempt_at?: string;
+          owner_id?: string;
+          payload?: NonNullable<Json>;
+          sent_at?: string | null;
+          status?: Database['public']['Enums']['outbox_status'];
+        };
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          app_origin: string;
+          auth: string;
+          created_at: string;
+          endpoint: string;
+          id: string;
+          label: string | null;
+          last_success_at: string | null;
+          owner_id: string;
+          p256dh: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          app_origin: string;
+          auth: string;
+          created_at?: string;
+          endpoint: string;
+          id?: string;
+          label?: string | null;
+          last_success_at?: string | null;
+          owner_id?: string;
+          p256dh: string;
+        };
+        Update: {
+          app_origin?: string;
+          auth?: string;
+          created_at?: string;
+          endpoint?: string;
+          id?: string;
+          label?: string | null;
+          last_success_at?: string | null;
+          owner_id?: string;
+          p256dh?: string;
+        };
+        Relationships: [];
       };
       restocks: {
         Row: {
@@ -314,16 +459,22 @@ export type Database = {
       settings: {
         Row: {
           authorization_lead_days: number[];
+          daily_alert_time: string;
           owner_id: string;
+          work_calendar_email: string | null;
         };
         ComputedFields: never;
         Insert: {
           authorization_lead_days?: number[];
+          daily_alert_time?: string;
           owner_id?: string;
+          work_calendar_email?: string | null;
         };
         Update: {
           authorization_lead_days?: number[];
+          daily_alert_time?: string;
           owner_id?: string;
+          work_calendar_email?: string | null;
         };
         Relationships: [];
       };
@@ -420,6 +571,28 @@ export type Database = {
         ComputedFields: never;
         Relationships: [];
       };
+      delivery_problems: {
+        Row: {
+          failed_at: string | null;
+          id: string;
+          kind: Database['public']['Enums']['outbox_kind'];
+          last_error: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          failed_at?: string | null;
+          id?: string | null;
+          kind?: Database['public']['Enums']['outbox_kind'] | null;
+          last_error?: string | null;
+        };
+        Update: {
+          failed_at?: string | null;
+          id?: string | null;
+          kind?: Database['public']['Enums']['outbox_kind'] | null;
+          last_error?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
       archive_authorization: {
@@ -466,6 +639,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      badge_count: { Args: Record<PropertyKey, never>; Returns: number };
       cancel_appointment: {
         Args: { appointment_id: string };
         Returns: {
@@ -480,6 +654,7 @@ export type Database = {
           invite_uid: string;
           location: string | null;
           notes: string | null;
+          on_work_calendar: boolean;
           owner_id: string;
           provider: string | null;
           send_to_work_calendar: boolean;
@@ -494,6 +669,17 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      claim_outbox: {
+        Args: { max_rows?: number };
+        Returns: {
+          attempts: number;
+          id: string;
+          kind: Database['public']['Enums']['outbox_kind'];
+          payload: Json;
+          subscriptions: Json;
+        }[];
+      };
+      dismiss_delivery_problems: { Args: Record<PropertyKey, never>; Returns: undefined };
       duplicate_appointment: {
         Args: { appointment_id: string; ends_at: string; starts_at: string };
         Returns: {
@@ -508,6 +694,7 @@ export type Database = {
           invite_uid: string;
           location: string | null;
           notes: string | null;
+          on_work_calendar: boolean;
           owner_id: string;
           provider: string | null;
           send_to_work_calendar: boolean;
@@ -522,6 +709,9 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      export_all_data: { Args: Record<PropertyKey, never>; Returns: Json };
+      heartbeat_age_seconds: { Args: Record<PropertyKey, never>; Returns: number };
+      last_backup_at: { Args: Record<PropertyKey, never>; Returns: string };
       log_as_needed_dose: {
         Args: { amount: number; stock_item_id: string };
         Returns: {
@@ -529,7 +719,9 @@ export type Database = {
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
+          next_reminder_at: string | null;
           owner_id: string;
+          reminded_at: string | null;
           status: Database['public']['Enums']['dose_status'];
           status_changed_at: string;
           stock_item_id: string;
@@ -566,6 +758,16 @@ export type Database = {
           stock_item_id: string;
           taken_at: string;
         }[];
+      };
+      record_backup: { Args: Record<PropertyKey, never>; Returns: undefined };
+      record_outbox_result: {
+        Args: {
+          delivered_subscription_ids?: string[];
+          error?: string;
+          gone_subscription_ids?: string[];
+          outbox_id: string;
+        };
+        Returns: undefined;
       };
       record_restock: {
         Args: {
@@ -610,6 +812,8 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      remove_all_push_subscriptions: { Args: Record<PropertyKey, never>; Returns: undefined };
+      remove_push_subscription: { Args: { endpoint: string }; Returns: undefined };
       renewal_chains: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -660,6 +864,17 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      save_push_subscription: {
+        Args: {
+          app_origin: string;
+          auth: string;
+          endpoint: string;
+          label?: string;
+          p256dh: string;
+        };
+        Returns: string;
+      };
+      send_test_notification: { Args: Record<PropertyKey, never>; Returns: string };
       set_dose_status: {
         Args: { dose_id: string; status: Database['public']['Enums']['dose_status'] };
         Returns: {
@@ -667,7 +882,31 @@ export type Database = {
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
+          next_reminder_at: string | null;
           owner_id: string;
+          reminded_at: string | null;
+          status: Database['public']['Enums']['dose_status'];
+          status_changed_at: string;
+          stock_item_id: string;
+          taken_at: string | null;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'doses';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      snooze_dose: {
+        Args: { dose_id: string };
+        Returns: {
+          amount: number;
+          dose_schedule_id: string | null;
+          due_at: string | null;
+          id: string;
+          next_reminder_at: string | null;
+          owner_id: string;
+          reminded_at: string | null;
           status: Database['public']['Enums']['dose_status'];
           status_changed_at: string;
           stock_item_id: string;
@@ -696,7 +935,9 @@ export type Database = {
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
+          next_reminder_at: string | null;
           owner_id: string;
+          reminded_at: string | null;
           status: Database['public']['Enums']['dose_status'];
           status_changed_at: string;
           stock_item_id: string;
@@ -715,6 +956,8 @@ export type Database = {
       authorization_type: 'prescription' | 'form_17' | 'commitment';
       dose_schedule_pattern: 'daily' | 'weekdays' | 'every_n_days' | 'as_needed';
       dose_status: 'pending' | 'taken' | 'skipped' | 'missed';
+      outbox_kind: 'push' | 'invite';
+      outbox_status: 'pending' | 'sending' | 'sent' | 'failed';
       stock_item_kind: 'medication' | 'supply';
     };
     CompositeTypes: {
@@ -831,6 +1074,8 @@ export const Constants = {
       authorization_type: ['prescription', 'form_17', 'commitment'],
       dose_schedule_pattern: ['daily', 'weekdays', 'every_n_days', 'as_needed'],
       dose_status: ['pending', 'taken', 'skipped', 'missed'],
+      outbox_kind: ['push', 'invite'],
+      outbox_status: ['pending', 'sending', 'sent', 'failed'],
       stock_item_kind: ['medication', 'supply'],
     },
   },

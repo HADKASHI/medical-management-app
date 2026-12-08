@@ -1,0 +1,20 @@
+# Frontend hosting: Cloudflare Workers static assets, served from the
+# *.workers.dev address (no own domain, ADR 0005). Built and deployed by
+# Cloudflare's GitHub integration (Workers Builds) on push to main, with
+# preview deployments for PRs.
+#
+# Workers Builds settings (set by the owner in the Cloudflare dashboard):
+#   build command:  pnpm build
+#   deploy command: npx wrangler deploy
+#   build variables (public by design): VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY,
+#     VITE_VAPID_PUBLIC_KEY
+#
+# The CSP, Referrer-Policy and nosniff headers come from dist/_headers, which
+# the build writes from VITE_SUPABASE_URL (src/lib/securityHeadersPlugin.ts);
+# a production build without it fails.
+name = "medical-management-app"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"

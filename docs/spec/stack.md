@@ -102,6 +102,8 @@ Not part of the domain model; owned by the stack.
 - **Declarative Web Push** payload format (iOS 18.4+ shows it without running the service worker); the service worker handles the same payload on older clients and desktop.
 - Each reminder goes to **every** stored subscription. Headers: `Urgency: high`, a short `TTL`. A `404` or `410` response deletes the subscription.
 - Settings has a **"Send test notification"** button.
+- **Outbox contract** ([#34](https://github.com/HADKASHI/medical-management-app/issues/34)): SQL enqueues with `app.enqueue_push(owner, title, body, url)` (payload `{title, body, url}`, `url` an app path) or `app.enqueue(owner, 'invite', payload)`. The sender claims rows with `claim_outbox()` and reports each with `record_outbox_result()`; a failed row is retried after 1, 2, 4 and 8 minutes and is permanently failed after 5 attempts, which shows the "Delivery problems" banner. The sender turns a push row into `{"web_push": 8030, "notification": {title, body, navigate, tag}}`, where `navigate` is the app path on the origin saved with each subscription and `tag` is the outbox id, so a retry replaces rather than duplicates.
+- **Calling the sender:** the per-minute job posts to the URL in `app.sender_config` (empty by default, so local stacks never call out). After the first deploy the owner sets it once in the SQL editor: `insert into app.sender_config (url, auth_header) values ('https://<project-ref>.supabase.co/functions/v1/send-outbox', 'Bearer <legacy anon key>');`.
 - Which reminders exist, and when they repeat, is decided in [Alert rules](https://github.com/HADKASHI/medical-management-app/issues/7).
 
 ### Invite email
@@ -109,6 +111,8 @@ Not part of the domain model; owned by the stack.
 - iMIP invites (per [ADR 0001](../adr/0001-work-calendar-via-email-invites.md)) sent by the sender Edge Function through the **Resend HTTP API** (Edge Functions block outbound SMTP).
 - **Sender:** `onboarding@resend.dev`, Resend's built-in sender, with no domain of our own ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)). It only delivers to the Resend account's own address, so the Resend account is registered on the owner's **work address**.
 - **Message shape** (proven in work Outlook, [#33](https://github.com/HADKASHI/medical-management-app/issues/33)): a short text body plus the attachment `invite.ics` with `content_type: text/calendar; charset=UTF-8; method=REQUEST` (or `method=CANCEL`). The ICS has `ORGANIZER` = the sender, one `ATTENDEE` (the work address, `RSVP=TRUE`), the stable `UID`, `SEQUENCE`, `DTSTAMP`, `DTSTART`/`DTEND` in UTC, `STATUS` and `TRANSP:OPAQUE`.
+- **Work address:** the owner sets it in Settings (`settings.work_calendar_email`); no invite is enqueued while it is empty or the Appointment's `send_to_work_calendar` is off. Setting it sends a REQUEST for every future Appointment that wants to be on the work calendar and is not yet ([data-model.md](data-model.md#appointments)).
+- **Invite rows** ([#37](https://github.com/HADKASHI/medical-management-app/issues/37)): `app.invite_payload(appointment, method)` builds the payload `{method, to, uid, sequence, summary, starts_at, ends_at, dtstamp}` (times UTC ISO text, already widened by the Travel Buffers; `summary` always "Personal appointment"), and creating an Appointment enqueues it with `METHOD:REQUEST`. Updates and cancellations ([#38](https://github.com/HADKASHI/medical-management-app/issues/38)) reuse it: moving the blocked time enqueues a REQUEST with the same UID and `SEQUENCE`+1; cancelling, deleting or opting out enqueues a CANCEL (`STATUS:CANCELLED`, `method=CANCEL`). The sender turns the row into the email with `inviteMessage()` / `buildIcs()` in `supabase/functions/_shared/invite.ts`.
 - **If Resend limits the test sender:** buy a `.com`, verify a `cal.` subdomain in Resend with SPF, DKIM and DMARC (`p=none`), switch the `from` address, and re-scope the Copilot instruction.
 
 ### Secrets
@@ -118,7 +122,7 @@ Not part of the domain model; owned by the stack.
 | `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY` (base64url, web-push format), `VAPID_SUBJECT` (`mailto:`), `RESEND_API_KEY` | Supabase Edge Function secrets |
 | `VITE_VAPID_PUBLIC_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | frontend build-time env vars in Cloudflare (public by design) |
 | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub Actions secrets (the project ref and account ID are secrets so public Actions logs mask them) |
-| Keepalive Worker's Supabase anon key (no service key) and its own Resend key | Cloudflare Worker secrets |
+| Keepalive Worker's Supabase anon key (no service key), its own Resend key and the alert address: `SUPABASE_ANON_KEY`, `RESEND_API_KEY`, `ALERT_EMAIL` | Cloudflare Worker secrets (its `SUPABASE_URL` is set by the deploy job from `SUPABASE_PROJECT_REF`) |
 | `SUPABASE_DB_URL` (`postgres`, session pooler) for backups | Actions secret in the private `medical-management-backups` repo only |
 
 Supabase Vault is not used: with Graph ruled out there are no runtime-issued tokens to store.

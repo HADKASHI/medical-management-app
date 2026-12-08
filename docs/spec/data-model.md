@@ -136,12 +136,31 @@ Moving into or out of `taken` (including a late fix from `missed`) changes `stoc
 | cancelled_at | timestamptz, null | |
 | invite_uid | text | stable iCalendar UID for the Work Calendar Invite |
 | invite_sequence | int, default 0 | increased on every update or cancellation sent |
+| on_work_calendar | bool, default false | the work calendar holds its event: the last invite sent was a REQUEST |
 
-Status is derived: *cancelled* if `cancelled_at` is set, otherwise *done* once `ends_at` has passed, otherwise *scheduled*. The Work Calendar Invite always uses the neutral title "Personal appointment" and blocks `starts_at − buffer_before` to `ends_at + buffer_after`.
+Status is derived: *cancelled* if `cancelled_at` is set, otherwise *done* once `ends_at` has passed, otherwise *scheduled*. The Work Calendar Invite always uses the neutral title "Personal appointment" and blocks `starts_at − buffer_before` to `ends_at + buffer_after`. Invites follow the Appointment ([#38](https://github.com/HADKASHI/medical-management-app/issues/38)), and need `settings.work_calendar_email`:
+- creating it with `send_to_work_calendar` on sends a REQUEST;
+- while it is on the work calendar, a change to that blocked time sends a REQUEST, and cancelling, deleting or turning `send_to_work_calendar` off sends a CANCEL; other edits send nothing;
+- turning `send_to_work_calendar` back on sends a REQUEST;
+- a future Appointment that wants to be on the work calendar (toggle on, not cancelled) but is not — e.g. made before the work address was set — is sent a REQUEST when the work address is set (from none) and on any edit while it is set. Past Appointments are never sent retroactively, and changing one address to another resends nothing.
+
+Each one sent bumps `invite_sequence`. Appointments opted out or cancelled send nothing more.
+
+## Settings
+
+### `settings`
+One row per owner, created on the first save; a missing row means the defaults.
+
+| column | type | notes |
+|---|---|---|
+| owner_id | uuid → auth.users | primary key |
+| authorization_lead_days | smallint[], default `{30,7,0}` | days before `expires_on` an Authorization Alert enters the list and is pushed |
+| daily_alert_time | time, default 09:00 | the Daily Alert Time ([alert-rules.md](alert-rules.md#daily-alert-time-push)), Asia/Jerusalem wall clock, whole minutes |
+| work_calendar_email | text, null | the owner's work address, the only Work Calendar Invite attendee ([ADR 0001](../adr/0001-work-calendar-via-email-invites.md)); null sends no invites; setting it sends the pending ones (see Appointments) |
 
 ## Write paths
 
-Events are written only through their database functions, never as direct table writes from the client: `doses`, `restocks`, `stock_counts`, `dose_schedules` and `dose_times` take no direct inserts, updates or deletes, and neither do `stock_items.quantity` (set directly only when the Stock Item is created) and `archived_at`, `authorizations.archived_at`, and `appointments.cancelled_at` and `invite_sequence`. Each of those functions checks that the caller is the row's owner with a TOTP-verified (aal2) session. Every reference between owned rows is a composite `(owner_id, id)` key, so a row can only point at the same owner's row.
+Events are written only through their database functions, never as direct table writes from the client: `doses`, `restocks`, `stock_counts`, `dose_schedules` and `dose_times` take no direct inserts, updates or deletes, and neither do `stock_items.quantity` (set directly only when the Stock Item is created) and `archived_at`, `authorizations.archived_at`, and `appointments.cancelled_at`, `invite_sequence` and `on_work_calendar` (the last two are set only by the invite triggers). Each of those functions checks that the caller is the row's owner with a TOTP-verified (aal2) session. Every reference between owned rows is a composite `(owner_id, id)` key, so a row can only point at the same owner's row.
 
 ## History and reports
 

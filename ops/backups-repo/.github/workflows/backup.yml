@@ -1,0 +1,90 @@
+# Daily encrypted backup of the app's database (docs/spec/backups-export.md in
+# the app repo). Lives in the private backups repo, with
+# scripts/dump-and-check.sh and age-recipients.txt.
+#
+# Dump -> restore check -> encrypt -> commit dumps/YYYY/YYYY-MM-DD.sql.age ->
+# record_backup(). Any failure stops the run before the commit, and GitHub
+# emails the owner. The plaintext stays on the runner and is deleted at the
+# end; nothing prints it or the connection string.
+name: Backup
+
+on:
+  schedule:
+    # 03:00 Israel time in winter (UTC+2), 04:00 in summer: the cron is UTC.
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+env:
+  AGE_VERSION: v1.4.0
+  AGE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      # Throwaway Postgres for the restore check: Supabase's image, same major
+      # version as the project (Dashboard > Settings > Infrastructure).
+      restore:
+        image: public.ecr.aws/supabase/postgres:17.11.0.006
+        env:
+          POSTGRES_PASSWORD: restore-check-only
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # age >= 1.3 for the post-quantum recipient; apt's is too old.
+      - name: Install age
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/age.tar.gz" \
+            "https://github.com/FiloSottile/age/releases/download/${AGE_VERSION}/age-${AGE_VERSION}-linux-amd64.tar.gz"
+          echo "${AGE_SHA256}  $RUNNER_TEMP/age.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
+
+      - name: Dump and restore-check
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          RESTORE_CONTAINER: ${{ job.services.restore.id }}
+          PGPASSWORD: restore-check-only
+          OUT: ${{ runner.temp }}/dump.sql.gz
+        run: bash scripts/dump-and-check.sh
+
+      - name: Encrypt
+        run: |
+          age --version
+          day="$(TZ=Asia/Jerusalem date +%F)"
+          mkdir -p "dumps/${day:0:4}"
+          age -R age-recipients.txt -o "dumps/${day:0:4}/${day}.sql.age" "$RUNNER_TEMP/dump.sql.gz"
+          rm -f "$RUNNER_TEMP/dump.sql.gz"
+          echo "DUMP_FILE=dumps/${day:0:4}/${day}.sql.age" >> "$GITHUB_ENV"
+
+      - name: Commit
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$DUMP_FILE"
+          git commit -m "Backup ${DUMP_FILE##*/}"
+          git push
+
+      - name: Record the backup
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          docker exec -e SUPABASE_DB_URL "${{ job.services.restore.id }}" \
+            sh -c 'psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -c "select public.record_backup()"' \
+            > /dev/null
+
+      - name: Delete the plaintext
+        if: always()
+        run: rm -f "$RUNNER_TEMP/dump.sql.gz"
