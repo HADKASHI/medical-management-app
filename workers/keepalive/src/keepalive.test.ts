@@ -86,7 +86,7 @@ describe('keepalive Worker', () => {
 
     const result = await runKeepalive(env, fake.fetch);
 
-    expect(result).toEqual({ status: 'error', error: 'Heartbeat query failed with HTTP 503' });
+    expect(result).toEqual({ status: 'error', error: 'heartbeat query failed (503)' });
     expect(fake.emails()).toEqual([
       expect.objectContaining({ subject: expect.stringContaining('failed') }),
     ]);
@@ -99,7 +99,7 @@ describe('keepalive Worker', () => {
 
     const result = await runKeepalive(env, fake.fetch);
 
-    expect(result).toEqual({ status: 'error', error: 'fetch failed' });
+    expect(result).toEqual({ status: 'error', error: 'network error' });
     expect(fake.emails()).toHaveLength(1);
   });
 
@@ -111,6 +111,29 @@ describe('keepalive Worker', () => {
     const body = JSON.stringify(fake.emails());
     expect(body).not.toContain('example.supabase.co');
     expect(body).not.toContain('test-anon-key');
+  });
+
+  it("keeps a thrown error's text, which may hold a URL, out of the alert and result", async () => {
+    const fake = fakeFetch(() => {
+      throw new TypeError(
+        'fetch failed: connect ECONNREFUSED https://example.supabase.co/rest/v1/rpc/heartbeat_age_seconds',
+      );
+    });
+
+    const result = await runKeepalive(env, fake.fetch);
+
+    expect(JSON.stringify(result)).not.toContain('example.supabase.co');
+    expect(JSON.stringify(fake.emails())).not.toContain('example.supabase.co');
+    expect(JSON.stringify(fake.emails())).not.toContain('ECONNREFUSED');
+  });
+
+  it('reports a fixed message when the heartbeat response is not JSON', async () => {
+    const fake = fakeFetch(() => new Response('<html>https://example.supabase.co</html>'));
+
+    const result = await runKeepalive(env, fake.fetch);
+
+    expect(result).toEqual({ status: 'error', error: 'heartbeat response unreadable' });
+    expect(JSON.stringify(fake.emails())).not.toContain('example.supabase.co');
   });
 
   it('skips the email when no Resend key is set, still reporting the failure', async () => {

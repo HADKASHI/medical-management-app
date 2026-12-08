@@ -10,7 +10,7 @@ export const MAX_HEARTBEAT_AGE_SECONDS = 10 * 60;
 const ALERT_FROM = 'onboarding@resend.dev';
 
 export interface KeepaliveEnv {
-  /** e.g. https://<project-ref>.supabase.co, set by the deploy workflow */
+  /** e.g. https://<project-ref>.supabase.co, set by the deploy job in ci.yml */
   SUPABASE_URL: string;
   /** Worker secret: the anon (publishable) key; never the service key */
   SUPABASE_ANON_KEY: string;
@@ -33,10 +33,12 @@ export async function runKeepalive(env: KeepaliveEnv, fetch: Fetch): Promise<Kee
   return result;
 }
 
+// Errors become fixed strings, like the outbox sender's describeFailure: a
+// thrown error's message (or a non-JSON body) may hold the Supabase URL.
 async function checkHeartbeat(env: KeepaliveEnv, fetch: Fetch): Promise<KeepaliveResult> {
-  let ageSeconds: number | null;
+  let response: Response;
   try {
-    const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/heartbeat_age_seconds`, {
+    response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/heartbeat_age_seconds`, {
       method: 'POST',
       headers: {
         apikey: env.SUPABASE_ANON_KEY,
@@ -45,12 +47,18 @@ async function checkHeartbeat(env: KeepaliveEnv, fetch: Fetch): Promise<Keepaliv
       },
       body: '{}',
     });
-    if (!response.ok) {
-      return { status: 'error', error: `Heartbeat query failed with HTTP ${response.status}` };
-    }
+  } catch {
+    return { status: 'error', error: 'network error' };
+  }
+  if (!response.ok) {
+    return { status: 'error', error: `heartbeat query failed (${response.status})` };
+  }
+
+  let ageSeconds: number | null;
+  try {
     ageSeconds = (await response.json()) as number | null;
-  } catch (error) {
-    return { status: 'error', error: error instanceof Error ? error.message : String(error) };
+  } catch {
+    return { status: 'error', error: 'heartbeat response unreadable' };
   }
 
   if (ageSeconds === null || ageSeconds > MAX_HEARTBEAT_AGE_SECONDS) {
