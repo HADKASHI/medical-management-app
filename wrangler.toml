@@ -10,7 +10,8 @@
 #     VITE_VAPID_PUBLIC_KEY
 #
 # The CSP, Referrer-Policy and nosniff headers come from dist/_headers, which
-# the build writes from VITE_SUPABASE_URL (vite.config.ts).
+# the build writes from VITE_SUPABASE_URL (src/lib/securityHeadersPlugin.ts);
+# a production build without it fails.
 name = "medical-management-app"
 compatibility_date = "2026-11-01"
 
