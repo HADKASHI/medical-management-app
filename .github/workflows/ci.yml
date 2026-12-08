@@ -30,6 +30,24 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
 
+  # The send-outbox Edge Function and its Deno adapters, which tsc and Vitest
+  # don't cover. The *.test.ts files in _shared/ are Vitest-only.
+  deno-check:
+    name: Deno check and lint (Edge Functions)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supabase/functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.5.6
+      - run: deno check --no-lock --config send-outbox/deno.json send-outbox/index.ts
+      - run: >-
+          deno lint --config send-outbox/deno.json send-outbox/index.ts
+          _shared/adapters.ts _shared/sender.ts _shared/invite.ts _shared/vapid.ts
+
   database:
     name: pgTAP and Playwright (local Supabase)
     runs-on: ubuntu-latest
@@ -71,7 +89,7 @@ jobs:
   deploy:
     name: Deploy (Supabase, keepalive Worker)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [checks, database, gitleaks]
+    needs: [checks, deno-check, database, gitleaks]
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-production
