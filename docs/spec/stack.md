@@ -9,7 +9,7 @@ flowchart LR
     end
     subgraph Cloudflare
         Static[Static assets<br/>frontend hosting]
-        KA[Keepalive Worker<br/>daily Cron Trigger]
+        KA[Keepalive Worker<br/>hourly Cron Trigger]
     end
     subgraph Supabase Free - Frankfurt
         DB[(Postgres<br/>RLS + RPC functions)]
@@ -52,7 +52,7 @@ flowchart LR
 | Invite email | Resend HTTP API from Resend's test sender `onboarding@resend.dev` ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)) |
 | Domain | None: the frontend is served from its `*.workers.dev` address |
 | Auth | Supabase email + password + enforced TOTP MFA (RLS `aal2`), sign-up disabled |
-| Keepalive | Per-minute heartbeat row + daily Cloudflare Worker check ([ADR 0003](../adr/0003-supabase-free-with-external-keepalive.md)) |
+| Keepalive | Per-minute heartbeat row + hourly Cloudflare Worker check ([ADR 0003](../adr/0003-supabase-free-with-external-keepalive.md)) |
 | Monitoring | Outbox failure tracking + in-app banner; Supabase logs; no Sentry |
 | Backups | Daily encrypted `supabase db dump` from a separate private repo ([backups-export.md](backups-export.md)) |
 | Repo | One repo, one package; pnpm, Node LTS |
@@ -139,9 +139,11 @@ Supabase Vault is not used: with Graph ruled out there are no runtime-issued tok
 
 Free projects pause after 7 days of low activity, and a paused project silently stops pg_cron. See [ADR 0003](../adr/0003-supabase-free-with-external-keepalive.md).
 
+**What counts as activity** ([Supabase: free project pausing](https://supabase.com/docs/guides/platform/free-project-pausing)): Supabase looks for "user database activity", and says that typically a few user requests to the database each day keep a project active, for example API calls or a visit to the project in the dashboard. It does not say whether pg_cron counts. We assume it does not, because it runs inside the database, so the Worker's REST call is the traffic that keeps the project awake until the app is in daily use.
+
 1. The per-minute pg_cron job writes the `heartbeat` row.
-2. A **Cloudflare Worker on a daily Cron Trigger** (`workers/keepalive`) calls a small Supabase endpoint that runs a real query and returns the heartbeat's age. On an error or a heartbeat older than a few minutes, it emails the owner through Resend. With the test sender ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)) the alert can only go to the work address.
-3. Supabase's own pause-warning email is the last-resort alarm.
+2. A **Cloudflare Worker on an hourly Cron Trigger** (`workers/keepalive`) calls a small Supabase endpoint through the REST API (24 requests a day) that runs a real query and returns the heartbeat's age. On an error or a heartbeat older than 10 minutes, it emails the owner through Resend, once per run while the problem lasts (at most 24 a day, inside Resend's free daily limit). With the test sender ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)) the alert can only go to the work address.
+3. Supabase's own pause-warning email is the last-resort alarm. If it arrives anyway: visit the project in the dashboard (or run any query in the SQL editor) to generate activity right away, then check that the Worker is running.
 
 A scheduled GitHub Action is **not** used: GitHub disables scheduled workflows in repos with no activity for 60 days.
 
