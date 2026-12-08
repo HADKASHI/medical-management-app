@@ -1,4 +1,4 @@
-// Cloudflare Worker entry point: a daily Cron Trigger (see wrangler.toml).
+// Cloudflare Worker entry point: an hourly Cron Trigger (see wrangler.toml).
 // A failed check throws, so the run shows as failed in Cloudflare even before
 // (or without) the Resend alert.
 import { runKeepalive, type KeepaliveEnv } from './keepalive';

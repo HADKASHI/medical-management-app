@@ -1,5 +1,6 @@
-# Keepalive Worker (ADR 0003): once a day it runs a real query against
-# Supabase and alerts the owner if the query fails or the per-minute job's
+# Keepalive Worker (ADR 0003): every hour it runs a real query against
+# Supabase through the REST API (outside traffic that counts as activity for
+# Supabase's pause check) and alerts the owner if the query fails or the per-minute job's
 # heartbeat is stale. Deployed by the deploy job in .github/workflows/ci.yml on
 # push to main with the repo's own wrangler (`pnpm exec wrangler`).
 name = "medical-app-keepalive"
@@ -8,7 +9,7 @@ compatibility_date = "2026-11-01"
 workers_dev = false
 
 [triggers]
-crons = ["0 5 * * *"] # daily, 07:00 or 08:00 in Israel
+crons = ["0 * * * *"] # hourly: 24 requests a day, and an outage is noticed within the hour
 
 [observability]
 enabled = true

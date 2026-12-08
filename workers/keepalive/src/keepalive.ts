@@ -91,7 +91,7 @@ function describe(result: KeepaliveResult): { subject: string; text: string } {
   if (result.status === 'error') {
     return {
       subject: 'Medical app: keepalive check failed',
-      text: `The daily keepalive query failed: ${result.error}\n\n${advice}`,
+      text: `The hourly keepalive query failed: ${result.error}\n\n${advice}`,
     };
   }
   const age =
