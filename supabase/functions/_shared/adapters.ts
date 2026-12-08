@@ -2,8 +2,9 @@
 // through @negrel/webpush, email through the Resend HTTP API, and the outbox
 // RPCs through supabase-js with the service-role key. Not unit-tested
 // (testing.md#unit-tests-vitest); the logic they serve is in ./sender.ts.
-import * as webpush from 'jsr:@negrel/webpush@0.5.0';
-import { createClient } from 'npm:@supabase/supabase-js@2';
+// Bare specifiers resolve through the function's deno.json import map.
+import * as webpush from '@negrel/webpush';
+import { createClient } from '@supabase/supabase-js';
 import { INVITE_SENDER } from './invite.ts';
 import type { ClaimedOutboxRow, MailPort, OutboxResult, OutboxStore, PushPort } from './sender.ts';
 import { vapidJwks } from './vapid.ts';
@@ -40,10 +41,13 @@ function toBase64(text: string): string {
   return btoa(binary);
 }
 
-export function resendMailPort(apiKey: string): MailPort {
+export const RESEND_BASE_URL = 'https://api.resend.com';
+
+/** baseUrl is overridable only so a local run can point at a mock server. */
+export function resendMailPort(apiKey: string, baseUrl = RESEND_BASE_URL): MailPort {
   return {
     async send(message) {
-      const response = await fetch('https://api.resend.com/emails', {
+      const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/emails`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({

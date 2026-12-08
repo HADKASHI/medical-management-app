@@ -5,6 +5,8 @@
 //
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, RESEND_API_KEY.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected by Supabase.
+// RESEND_BASE_URL is optional (default https://api.resend.com): set it only
+// to point a local run at a mock mail server.
 import { resendMailPort, supabaseOutboxStore, webPushPort } from '../_shared/adapters.ts';
 import { drainOutbox } from '../_shared/sender.ts';
 
@@ -24,7 +26,7 @@ Deno.serve(async (request) => {
         privateKey: env('VAPID_PRIVATE_KEY'),
         subject: env('VAPID_SUBJECT'),
       }),
-      mail: resendMailPort(env('RESEND_API_KEY')),
+      mail: resendMailPort(env('RESEND_API_KEY'), Deno.env.get('RESEND_BASE_URL') || undefined),
       log: (entry) => console.log(JSON.stringify(entry)),
     });
     const sent = results.filter((r) => r.error === null).length;
