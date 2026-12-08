@@ -26,6 +26,17 @@ describe('keepalive Worker cron entry point', () => {
   it('fails the run when the query errors', async () => {
     vi.stubGlobal('fetch', async () => new Response('', { status: 500 }));
 
-    await expect(worker.scheduled({}, env)).rejects.toThrow('HTTP 500');
+    await expect(worker.scheduled({}, env)).rejects.toThrow('heartbeat query failed (500)');
+  });
+
+  it("fails the run without the thrown error's text, which may hold a URL", async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('fetch failed: https://example.supabase.co/rest/v1/rpc');
+    });
+
+    const run = worker.scheduled({}, env);
+
+    await expect(run).rejects.toThrow('network error');
+    await expect(run).rejects.not.toThrow('example.supabase.co');
   });
 });

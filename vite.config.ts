@@ -2,26 +2,10 @@
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { headersFile } from './src/lib/securityHeaders';
+import { securityHeaders } from './src/lib/securityHeadersPlugin';
 import { webManifest } from './src/lib/webManifest';
-
-// Writes dist/_headers (CSP, Referrer-Policy, nosniff) for Cloudflare's static
-// assets, with the Supabase URL from the build env.
-function securityHeaders(supabaseUrl: string | undefined): Plugin {
-  return {
-    name: 'security-headers',
-    apply: 'build',
-    generateBundle() {
-      if (!supabaseUrl) {
-        this.warn('VITE_SUPABASE_URL is not set: no _headers file written');
-        return;
-      }
-      this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile(supabaseUrl) });
-    },
-  };
-}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
@@ -29,7 +13,8 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
-      securityHeaders(env.VITE_SUPABASE_URL),
+      // Fails a production build without VITE_SUPABASE_URL (no CSP otherwise).
+      securityHeaders(env.VITE_SUPABASE_URL, mode),
       // Own service worker (src/sw/sw.ts) with the precached app shell; it is
       // registered by src/lib/registerServiceWorker.ts, not by the plugin.
       VitePWA({
