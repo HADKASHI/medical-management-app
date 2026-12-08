@@ -11,9 +11,15 @@
 --   * cancelling it, deleting it or turning "send to work calendar" off
 --     sends a CANCEL.
 -- Turning the toggle back on sends a REQUEST again. Each one sent bumps
--- invite_sequence first; only these triggers raise it (rpc_only_writes).
+-- invite_sequence first; only these triggers raise it. The owner's session
+-- cannot write invite_sequence or on_work_calendar because neither is in the
+-- column grants on public.appointments (20261105000000_rpc_only_writes.sql,
+-- "grant insert (...), update (...) on public.appointments"); invite_on_update
+-- also resets both to their old values.
 -- An Appointment never sent (opted out, or no work address at the time)
 -- sends nothing until the toggle puts it on the work calendar.
+-- invite_payload and invite_on_update are redefined (and the last rule
+-- widened) in 20261208000100_invite_window_address_set.sql.
 
 -- Whether the work calendar holds this Appointment's event: the last invite
 -- enqueued for it was a REQUEST. Server-owned: the owner's session has no
