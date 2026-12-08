@@ -29,6 +29,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      # Bundles the keepalive Worker without credentials, so a broken Worker
+      # deploy shows up on the PR instead of after the merge to main.
+      - name: Dry-run the keepalive Worker deploy
+        run: pnpm exec wrangler deploy --config workers/keepalive/wrangler.toml --dry-run
 
   # The send-outbox Edge Function and its Deno adapters, which tsc and Vitest
   # don't cover. The *.test.ts files in _shared/ are Vitest-only.
@@ -117,10 +121,12 @@ jobs:
           else
             echo "No Edge Functions yet; skipping."
           fi
+      # The repo's own wrangler (a devDependency). cloudflare/wrangler-action
+      # ran `npm i wrangler`, which crashes in this pnpm-installed repo.
       - name: Deploy the keepalive Worker
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: workers/keepalive
-          command: deploy --var SUPABASE_URL:https://${{ secrets.SUPABASE_PROJECT_REF }}.supabase.co
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: >-
+          pnpm exec wrangler deploy --config workers/keepalive/wrangler.toml
+          --var "SUPABASE_URL:https://$SUPABASE_PROJECT_REF.supabase.co"
