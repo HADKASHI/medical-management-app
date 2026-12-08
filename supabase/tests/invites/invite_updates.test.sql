@@ -186,8 +186,8 @@ select is_empty(
   'an Appointment opted out at creation sends nothing when edited, cancelled or deleted'
 );
 
--- Made while there was no work address: never sent, so nothing to update or
--- cancel even once the address is set.
+-- Made while there was no work address: sent once the address is set
+-- (invite_on_address_set.test.sql), then updated and cancelled like any other.
 select tests.as_owner();
 update public.settings set work_calendar_email = null;
 select tests.make_appointment('2026-03-23 10:00+02');
@@ -197,14 +197,16 @@ where starts_at = '2026-03-23 10:00+02';
 select public.cancel_appointment(
   (select id from public.appointments where starts_at = '2026-03-23 09:00+02'));
 reset role;
-select is_empty(
-  $$ select * from pg_temp.sent() $$,
-  'an Appointment made with no work address sends nothing when edited or cancelled'
+select results_eq(
+  $$ select method, sequence, starts_at from pg_temp.sent() $$,
+  $$ values ('REQUEST', 1, '2026-03-23T08:00:00Z'), ('REQUEST', 2, '2026-03-23T07:00:00Z'),
+            ('CANCEL', 3, '2026-03-23T07:00:00Z') $$,
+  'an Appointment made with no work address is sent once it is set, then updated and cancelled'
 );
 select is(
   (select invite_sequence from public.appointments where starts_at = '2026-03-23 09:00+02'),
-  0,
-  'and its invite_sequence stays 0'
+  3,
+  'and its invite_sequence follows'
 );
 
 -- Server-owned ------------------------------------------------------------------------
