@@ -3,11 +3,14 @@
 // drains the outbox once and returns counts. Logs carry ids, kinds and status
 // codes only (privacy-security.md#outbox-and-logs).
 //
-// Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, RESEND_API_KEY.
-// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected by Supabase.
+// Secrets: SEND_OUTBOX_TOKEN (the caller must send `Authorization: Bearer
+// <token>`; verify_jwt is off), VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
+// VAPID_SUBJECT, RESEND_API_KEY. SUPABASE_URL and SUPABASE_SECRET_KEYS (or,
+// until it is retired, SUPABASE_SERVICE_ROLE_KEY) are injected by Supabase.
 // RESEND_BASE_URL is optional (default https://api.resend.com): set it only
 // to point a local run at a mock mail server.
 import { resendMailPort, supabaseOutboxStore, webPushPort } from '../_shared/adapters.ts';
+import { isAuthorizedCaller, serviceKey } from '../_shared/auth.ts';
 import { drainOutbox } from '../_shared/sender.ts';
 
 function env(name: string): string {
@@ -18,9 +21,17 @@ function env(name: string): string {
 
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return new Response(null, { status: 405 });
+  if (
+    !isAuthorizedCaller(request.headers.get('authorization'), Deno.env.get('SEND_OUTBOX_TOKEN'))
+  ) {
+    return new Response(null, { status: 401 });
+  }
   try {
     const results = await drainOutbox({
-      store: supabaseOutboxStore(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY')),
+      store: supabaseOutboxStore(
+        env('SUPABASE_URL'),
+        serviceKey((name) => Deno.env.get(name)),
+      ),
       push: await webPushPort({
         publicKey: env('VAPID_PUBLIC_KEY'),
         privateKey: env('VAPID_PRIVATE_KEY'),

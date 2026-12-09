@@ -38,7 +38,7 @@ describe('keepalive Worker', () => {
     expect(fake.emails()).toEqual([]);
   });
 
-  it('queries the heartbeat RPC with the anon key only', async () => {
+  it('queries the heartbeat RPC with the publishable key on apikey only', async () => {
     const fake = fakeFetch(() => Response.json(45));
 
     await runKeepalive(env, fake.fetch);
@@ -48,7 +48,8 @@ describe('keepalive Worker', () => {
     expect(rpc.init?.method).toBe('POST');
     const headers = new Headers(rpc.init?.headers);
     expect(headers.get('apikey')).toBe('test-anon-key');
-    expect(headers.get('authorization')).toBe('Bearer test-anon-key');
+    // A publishable key isn't a JWT, so it never goes on Authorization: Bearer.
+    expect(headers.get('authorization')).toBeNull();
   });
 
   it('reports stale and emails the owner when the heartbeat is older than the limit', async () => {

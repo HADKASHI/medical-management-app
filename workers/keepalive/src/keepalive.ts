@@ -41,8 +41,8 @@ async function checkHeartbeat(env: KeepaliveEnv, fetch: Fetch): Promise<Keepaliv
     response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/heartbeat_age_seconds`, {
       method: 'POST',
       headers: {
+        // Publishable key on apikey only: it isn't a JWT, so not on Authorization.
         apikey: env.SUPABASE_ANON_KEY,
-        authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
         'content-type': 'application/json',
       },
       body: '{}',
