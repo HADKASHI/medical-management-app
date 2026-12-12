@@ -70,8 +70,8 @@ export function resendMailPort(apiKey: string, baseUrl = RESEND_BASE_URL): MailP
   };
 }
 
-export function supabaseOutboxStore(url: string, serviceRoleKey: string): OutboxStore {
-  const supabase = createClient(url, serviceRoleKey, { auth: { persistSession: false } });
+export function supabaseOutboxStore(url: string, secretKey: string): OutboxStore {
+  const supabase = createClient(url, secretKey, { auth: { persistSession: false } });
   return {
     async claim() {
       const { data, error } = await supabase.rpc('claim_outbox');

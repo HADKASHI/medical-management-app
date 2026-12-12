@@ -55,6 +55,7 @@ Rotate on any suspected leak, including a gitleaks or GitHub secret-scanning hit
 | secret | how to rotate |
 |---|---|
 | Supabase secret key | create a new `sb_secret_` key, update Edge Function secrets and redeploy, delete the old key |
+| `SEND_OUTBOX_TOKEN` (who may call `send-outbox`) | generate a new random string, set it as the Edge Function secret, update `app.sender_config.auth_header` in the SQL editor |
 | Supabase anon / publishable key | public by design; rotate only if abused, then update the frontend env and the Worker secret |
 | Resend API key | create a new key in Resend, update the Edge Function and Worker secrets, revoke the old one |
 | VAPID key pair | generate a new pair, update both secret and frontend env, delete all `push_subscriptions`; each device subscribes again on next open |

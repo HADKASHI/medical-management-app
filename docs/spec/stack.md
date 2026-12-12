@@ -103,7 +103,7 @@ Not part of the domain model; owned by the stack.
 - Each reminder goes to **every** stored subscription. Headers: `Urgency: high`, a short `TTL`. A `404` or `410` response deletes the subscription.
 - Settings has a **"Send test notification"** button.
 - **Outbox contract** ([#34](https://github.com/HADKASHI/medical-management-app/issues/34)): SQL enqueues with `app.enqueue_push(owner, title, body, url)` (payload `{title, body, url}`, `url` an app path) or `app.enqueue(owner, 'invite', payload)`. The sender claims rows with `claim_outbox()` and reports each with `record_outbox_result()`; a failed row is retried after 1, 2, 4 and 8 minutes and is permanently failed after 5 attempts, which shows the "Delivery problems" banner. The sender turns a push row into `{"web_push": 8030, "notification": {title, body, navigate, tag}}`, where `navigate` is the app path on the origin saved with each subscription and `tag` is the outbox id, so a retry replaces rather than duplicates.
-- **Calling the sender:** the per-minute job posts to the URL in `app.sender_config` (empty by default, so local stacks never call out). After the first deploy the owner sets it once in the SQL editor: `insert into app.sender_config (url, auth_header) values ('https://<project-ref>.supabase.co/functions/v1/send-outbox', 'Bearer <legacy anon key>');`.
+- **Calling the sender:** the per-minute job posts to the URL in `app.sender_config` (empty by default, so local stacks never call out). After the first deploy the owner sets it once in the SQL editor: `insert into app.sender_config (url, auth_header) values ('https://<project-ref>.supabase.co/functions/v1/send-outbox', 'Bearer <SEND_OUTBOX_TOKEN>');`. The function runs with `verify_jwt = false` and checks that header itself against its `SEND_OUTBOX_TOKEN` secret, so it needs no Supabase JWT (the legacy anon key is being retired in early 2027). It reaches the database with the project's default secret key (`SUPABASE_SECRET_KEYS`, injected by Supabase), falling back to the legacy service role key.
 - Which reminders exist, and when they repeat, is decided in [Alert rules](https://github.com/HADKASHI/medical-management-app/issues/7).
 
 ### Invite email
@@ -119,10 +119,10 @@ Not part of the domain model; owned by the stack.
 
 | secret | where |
 |---|---|
-| `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY` (base64url, web-push format), `VAPID_SUBJECT` (`mailto:`), `RESEND_API_KEY` | Supabase Edge Function secrets |
-| `VITE_VAPID_PUBLIC_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | frontend build-time env vars in Cloudflare (public by design) |
+| `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY` (base64url, web-push format), `VAPID_SUBJECT` (`mailto:`), `RESEND_API_KEY`, `SEND_OUTBOX_TOKEN` (a random string, also in `app.sender_config`) | Supabase Edge Function secrets |
+| `VITE_VAPID_PUBLIC_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the `sb_publishable_` key) | frontend build-time env vars in Cloudflare (public by design) |
 | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub Actions secrets (the project ref and account ID are secrets so public Actions logs mask them) |
-| Keepalive Worker's Supabase anon key (no service key), its own Resend key and the alert address: `SUPABASE_ANON_KEY`, `RESEND_API_KEY`, `ALERT_EMAIL` | Cloudflare Worker secrets (its `SUPABASE_URL` is set by the deploy job from `SUPABASE_PROJECT_REF`) |
+| Keepalive Worker's Supabase publishable key (no secret key; sent on `apikey` only), its own Resend key and the alert address: `SUPABASE_ANON_KEY`, `RESEND_API_KEY`, `ALERT_EMAIL` | Cloudflare Worker secrets (its `SUPABASE_URL` is set by the deploy job from `SUPABASE_PROJECT_REF`) |
 | `SUPABASE_DB_URL` (`postgres`, session pooler) for backups | Actions secret in the private `medical-management-backups` repo only |
 
 Supabase Vault is not used: with Graph ruled out there are no runtime-issued tokens to store.

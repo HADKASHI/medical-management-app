@@ -18,7 +18,7 @@ enabled = true
 # SUPABASE_PROJECT_REF Actions secret, so the project ref is never committed.
 #
 # Worker secrets, set once by the owner (values never committed):
-#   pnpm exec wrangler secret put --config workers/keepalive/wrangler.toml SUPABASE_ANON_KEY   # anon (publishable) key only, never the service key
+#   pnpm exec wrangler secret put --config workers/keepalive/wrangler.toml SUPABASE_ANON_KEY   # the sb_publishable_ key only, never a secret key
 #   pnpm exec wrangler secret put --config workers/keepalive/wrangler.toml RESEND_API_KEY      # the `keepalive-worker` Resend key, sending access
 #   pnpm exec wrangler secret put --config workers/keepalive/wrangler.toml ALERT_EMAIL         # the Resend account's own address (test sender limit)
 # Without RESEND_API_KEY and ALERT_EMAIL the Worker still runs and a failed
