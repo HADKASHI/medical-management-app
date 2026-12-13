@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import type { StockItemEdit, StockItemInput, StockItemKind } from './stockItems';
-
-const fieldClass = 'block w-full rounded border border-gray-300 px-3 py-2';
+import { Button } from '@/components/ui/button';
+import { Input, NativeSelect } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 /**
  * Create or edit a Stock Item. Strength is only for medications, so it is
@@ -44,66 +45,55 @@ export function StockItemForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      <label className="block">
+      <Label>
         Name
-        <input
-          className={fieldClass}
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-      <label className="block">
+        <Input required value={name} onChange={(e) => setName(e.target.value)} />
+      </Label>
+      <Label>
         Kind
-        <select
-          className={fieldClass}
-          value={kind}
-          onChange={(e) => setKind(e.target.value as StockItemKind)}
-        >
+        <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as StockItemKind)}>
           <option value="medication">Medication</option>
           <option value="supply">Supply</option>
-        </select>
-      </label>
+        </NativeSelect>
+      </Label>
       {kind === 'medication' && (
-        <label className="block">
+        <Label>
           Strength
-          <input
-            className={fieldClass}
+          <Input
             placeholder="50 mg"
             value={strength}
             onChange={(e) => setStrength(e.target.value)}
           />
-        </label>
+        </Label>
       )}
-      <label className="block">
+      <Label>
         Unit
-        <input
-          className={fieldClass}
+        <Input
           required
           placeholder="pill, ml, strip, piece"
           value={unit}
           onChange={(e) => setUnit(e.target.value)}
         />
-      </label>
+      </Label>
       {initial ? (
-        <p className="text-gray-600">To change the quantity, record a Restock or a Stock Count.</p>
+        <p className="text-muted-foreground">
+          To change the quantity, record a Restock or a Stock Count.
+        </p>
       ) : (
-        <label className="block">
+        <Label>
           Quantity
-          <input
-            className={fieldClass}
+          <Input
             type="number"
             step="any"
             required
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
           />
-        </label>
+        </Label>
       )}
-      <label className="block">
+      <Label>
         Low-Stock Threshold
-        <input
-          className={fieldClass}
+        <Input
           type="number"
           step="any"
           min="0"
@@ -111,25 +101,20 @@ export function StockItemForm({
           value={threshold}
           onChange={(e) => setThreshold(e.target.value)}
         />
-      </label>
-      <label className="block">
+      </Label>
+      <Label>
         Pack Size
-        <input
-          className={fieldClass}
+        <Input
           type="number"
           step="any"
           min="0"
           value={packSize}
           onChange={(e) => setPackSize(e.target.value)}
         />
-      </label>
-      <button
-        type="submit"
-        disabled={submitting}
-        className="rounded border border-gray-300 px-4 py-2 disabled:opacity-50"
-      >
+      </Label>
+      <Button type="submit" className="w-full" disabled={submitting}>
         Save
-      </button>
+      </Button>
     </form>
   );
 }

@@ -1,9 +1,13 @@
+import { HeartPulse } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { currentAuthStep, getSupabase, type AuthStep } from '@/lib/supabase';
-
-const inputClass = 'w-full rounded border border-gray-300 px-3 py-2';
-const buttonClass = 'rounded bg-gray-900 px-4 py-2 text-white disabled:opacity-50';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Page } from '@/components/Page';
+import { Card } from '@/components/ui/card';
 
 /**
  * Email + password, then a TOTP code. With no verified factor yet, the second
@@ -46,24 +50,34 @@ export function SignInPage() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-sm space-y-4 p-4">
-      <h1 className="text-2xl font-semibold">Sign in</h1>
-      {step === 'password' && (
-        <PasswordStep
-          busy={busy}
-          onSubmit={(email, password) => run(() => signIn(email, password).then(advance))}
-        />
-      )}
-      {step === 'totp' && (
-        <TotpStep busy={busy} onSubmit={(code) => run(() => verifyTotp(code).then(advance))} />
-      )}
-      {step === 'enrol' && <EnrolStep busy={busy} run={run} onEnrolled={advance} />}
-      {error && (
-        <p role="alert" className="text-red-700">
-          {error}
-        </p>
-      )}
-    </main>
+    <div className="min-h-dvh px-[env(safe-area-inset-left)] pt-[max(3rem,env(safe-area-inset-top))] pb-[env(safe-area-inset-bottom)]">
+      <Page className="max-w-sm">
+        <div className="flex animate-rise items-center gap-3">
+          <span className="grid size-12 place-items-center rounded-2xl bg-linear-to-br from-primary-from to-primary-to text-primary-foreground shadow-lg shadow-primary/30">
+            <HeartPulse className="size-7" aria-hidden />
+          </span>
+          <span className="text-sm font-semibold text-muted-foreground">Medical Management</span>
+        </div>
+        <h1 className="animate-rise text-title font-bold tracking-tight">Sign in</h1>
+        <Card className="animate-rise space-y-4 p-4">
+          {step === 'password' && (
+            <PasswordStep
+              busy={busy}
+              onSubmit={(email, password) => run(() => signIn(email, password).then(advance))}
+            />
+          )}
+          {step === 'totp' && (
+            <TotpStep busy={busy} onSubmit={(code) => run(() => verifyTotp(code).then(advance))} />
+          )}
+          {step === 'enrol' && <EnrolStep busy={busy} run={run} onEnrolled={advance} />}
+          {error && (
+            <Alert role="alert" variant="destructive">
+              {error}
+            </Alert>
+          )}
+        </Card>
+      </Page>
+    </div>
   );
 }
 
@@ -101,40 +115,33 @@ function PasswordStep({
   }
   return (
     <form onSubmit={submit} className="space-y-3">
-      <label className="block">
+      <Label>
         Email
-        <input name="email" type="email" autoComplete="username" required className={inputClass} />
-      </label>
-      <label className="block">
+        <Input name="email" type="email" autoComplete="username" required />
+      </Label>
+      <Label>
         Password
-        <input
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          className={inputClass}
-        />
-      </label>
-      <button type="submit" disabled={busy} className={buttonClass}>
+        <Input name="password" type="password" autoComplete="current-password" required />
+      </Label>
+      <Button type="submit" className="w-full" disabled={busy}>
         Sign in
-      </button>
+      </Button>
     </form>
   );
 }
 
 function CodeField() {
   return (
-    <label className="block">
+    <Label>
       Authentication code
-      <input
+      <Input
         name="code"
         inputMode="numeric"
         autoComplete="one-time-code"
         pattern="[0-9]{6}"
         required
-        className={inputClass}
       />
-    </label>
+    </Label>
   );
 }
 
@@ -145,11 +152,11 @@ function TotpStep({ busy, onSubmit }: { busy: boolean; onSubmit: (code: string) 
   }
   return (
     <form onSubmit={submit} className="space-y-3">
-      <p>Enter the code from your authenticator.</p>
+      <p className="text-muted-foreground">Enter the code from your authenticator.</p>
       <CodeField />
-      <button type="submit" disabled={busy} className={buttonClass}>
+      <Button type="submit" className="w-full" disabled={busy}>
         Verify
-      </button>
+      </Button>
     </form>
   );
 }
@@ -210,12 +217,18 @@ function EnrolStep({
       <p>
         Scan this code with your authenticator, or enter the key below, then type the code it shows.
       </p>
-      <img src={enrolment.qrCode} alt="Authenticator QR code" className="h-48 w-48" />
-      <p className="font-mono break-all">{enrolment.secret}</p>
+      <img
+        src={enrolment.qrCode}
+        alt="Authenticator QR code"
+        className="h-48 w-48 rounded-xl bg-white p-2"
+      />
+      <p className="rounded-lg bg-muted px-3 py-2 font-mono text-sm break-all">
+        {enrolment.secret}
+      </p>
       <CodeField />
-      <button type="submit" disabled={busy} className={buttonClass}>
+      <Button type="submit" className="w-full" disabled={busy}>
         Verify
-      </button>
+      </Button>
     </form>
   );
 }

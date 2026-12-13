@@ -2,6 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { DoseScheduleForm } from './DoseScheduleForm';
 import { useCurrentDoseSchedule, useSaveDoseSchedule } from './doseSchedules';
 import { useLogAsNeededDose } from './dueDoses';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Loading, Section } from '@/components/Page';
 
 /** A medication's current Dose Schedule; saving starts a new version. */
 export function DoseScheduleSection({ stockItemId }: { stockItemId: string }) {
@@ -11,10 +16,9 @@ export function DoseScheduleSection({ stockItemId }: { stockItemId: string }) {
   const error = schedule.error ?? save.error;
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-xl font-semibold">Dose Schedule</h2>
+    <Section title="Dose Schedule">
       {schedule.isPending ? (
-        <p>Loading…</p>
+        <Loading />
       ) : (
         <DoseScheduleForm
           initial={schedule.data}
@@ -26,13 +30,17 @@ export function DoseScheduleSection({ stockItemId }: { stockItemId: string }) {
         />
       )}
       {schedule.data?.pattern === 'as_needed' && <LogDoseForm stockItemId={stockItemId} />}
-      {saved && <p role="status">Schedule saved.</p>}
-      {error && (
-        <p role="alert" className="text-red-700">
-          {error.message}
-        </p>
+      {saved && (
+        <Alert role="status" variant="success">
+          Schedule saved.
+        </Alert>
       )}
-    </section>
+      {error && (
+        <Alert role="alert" variant="destructive">
+          {error.message}
+        </Alert>
+      )}
+    </Section>
   );
 }
 
@@ -50,11 +58,10 @@ function LogDoseForm({ stockItemId }: { stockItemId: string }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      <h3 className="text-lg font-semibold">Log a dose</h3>
-      <label className="block">
+      <h3 className="border-t pt-4 font-semibold">Log a dose</h3>
+      <Label>
         Amount taken
-        <input
-          className="block w-full rounded border border-gray-300 px-3 py-2"
+        <Input
           type="number"
           step="any"
           min="0"
@@ -62,19 +69,19 @@ function LogDoseForm({ stockItemId }: { stockItemId: string }) {
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
         />
-      </label>
-      <button
-        type="submit"
-        disabled={log.isPending}
-        className="rounded border border-gray-300 px-4 py-2 disabled:opacity-50"
-      >
+      </Label>
+      <Button type="submit" className="w-full" disabled={log.isPending}>
         Log a dose
-      </button>
-      {logged && <p role="status">Dose logged.</p>}
+      </Button>
+      {logged && (
+        <Alert role="status" variant="success">
+          Dose logged.
+        </Alert>
+      )}
       {log.error && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {log.error.message}
-        </p>
+        </Alert>
       )}
     </form>
   );

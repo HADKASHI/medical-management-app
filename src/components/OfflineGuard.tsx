@@ -1,3 +1,4 @@
+import { WifiOff } from 'lucide-react';
 import { useSyncExternalStore, type ReactNode } from 'react';
 
 function subscribe(onChange: () => void) {
@@ -28,7 +29,11 @@ export function OfflineGuard({ children }: { children: ReactNode }) {
   return (
     <>
       {!online && (
-        <div role="status" className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">
+        <div
+          role="status"
+          className="flex items-center justify-center gap-2 bg-warning-soft px-4 py-2 text-center text-sm font-medium text-warning-soft-foreground"
+        >
+          <WifiOff className="size-4 shrink-0" aria-hidden />
           Offline: showing saved data. Changes need a connection.
         </div>
       )}

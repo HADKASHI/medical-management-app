@@ -1,6 +1,7 @@
 import { useEnablePush, useSendTestNotification } from './pushQueries';
-
-const buttonClass = 'block rounded border border-gray-300 px-4 py-2 disabled:opacity-50';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { Section } from '@/components/Page';
 
 const enableMessages = {
   enabled: 'Notifications are on for this device.',
@@ -16,31 +17,28 @@ export function NotificationsSection() {
   const error = enable.error ?? test.error;
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Notifications</h2>
-      <button
-        type="button"
-        className={buttonClass}
-        disabled={enable.isPending}
-        onClick={() => enable.mutate()}
-      >
+    <Section title="Notifications">
+      <Button variant="outline" disabled={enable.isPending} onClick={() => enable.mutate()}>
         Enable notifications
-      </button>
-      {enable.data && <p role="status">{enableMessages[enable.data]}</p>}
-      <button
-        type="button"
-        className={buttonClass}
-        disabled={test.isPending}
-        onClick={() => test.mutate()}
-      >
-        Send test notification
-      </button>
-      {test.isSuccess && <p role="status">Test notification sent to every device.</p>}
-      {error && (
-        <p role="alert" className="text-red-700">
-          {error.message}
-        </p>
+      </Button>
+      {enable.data && (
+        <Alert role="status" variant="success">
+          {enableMessages[enable.data]}
+        </Alert>
       )}
-    </section>
+      <Button variant="outline" disabled={test.isPending} onClick={() => test.mutate()}>
+        Send test notification
+      </Button>
+      {test.isSuccess && (
+        <Alert role="status" variant="success">
+          Test notification sent to every device.
+        </Alert>
+      )}
+      {error && (
+        <Alert role="alert" variant="destructive">
+          {error.message}
+        </Alert>
+      )}
+    </Section>
   );
 }

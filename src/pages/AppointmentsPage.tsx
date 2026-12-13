@@ -1,6 +1,20 @@
+import { CalendarDays, Plus } from 'lucide-react';
 import { Link } from 'react-router';
 import { formatDateTime } from '@/features/appointments/dateTime';
 import { useAppointments, type Appointment } from '@/features/appointments/appointments';
+import { EmptyState, Loading, Page } from '@/components/Page';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  addButtonClass,
+  groupTitleClass,
+  listClass,
+  RowChevron,
+  RowIcon,
+  RowLink,
+  rowClass,
+} from '@/components/ui/list';
 
 /** Upcoming Appointments soonest first; past and cancelled ones newest first. */
 export function AppointmentsPage() {
@@ -9,52 +23,61 @@ export function AppointmentsPage() {
   const past = (data ?? []).filter((a) => a.status !== 'scheduled');
 
   return (
-    <main className="mx-auto max-w-xl space-y-4 p-4">
-      <h1 className="text-2xl font-semibold">Appointments</h1>
-      <Link to="/appointments/new" className="underline">
-        Add Appointment
-      </Link>
-      {isPending && <p>Loading…</p>}
+    <Page
+      title="Appointments"
+      action={
+        <Button asChild className={addButtonClass}>
+          <Link to="/appointments/new">
+            <Plus aria-hidden />
+            Add<span className="sr-only"> Appointment</span>
+          </Link>
+        </Button>
+      }
+    >
+      {isPending && <Loading />}
       {error && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {error.message}
-        </p>
+        </Alert>
+      )}
+      {data && upcoming.length === 0 && (
+        <EmptyState icon={<CalendarDays aria-hidden />}>No upcoming Appointments.</EmptyState>
       )}
       <AppointmentList label="Upcoming" appointments={upcoming} />
       {past.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-lg font-semibold">Past and cancelled</h2>
+          <h2 className={groupTitleClass}>Past and cancelled</h2>
           <AppointmentList label="Past and cancelled" appointments={past} />
         </section>
       )}
-      <Link to="/" className="block underline">
-        Home
-      </Link>
-    </main>
+    </Page>
   );
 }
 
 const statusLabel = { scheduled: 'Scheduled', done: 'Done', cancelled: 'Cancelled' } as const;
+const statusVariant = { scheduled: 'default', done: 'success', cancelled: 'secondary' } as const;
 
 function AppointmentList({ label, appointments }: { label: string; appointments: Appointment[] }) {
   return (
-    <ul aria-label={label} className="divide-y divide-gray-200">
+    <ul aria-label={label} className={listClass}>
       {appointments.map((a) => (
-        <li
-          key={a.id}
-          aria-label={a.title}
-          className="flex items-center justify-between gap-2 py-2"
-        >
-          <span>
-            <Link to={`/appointments/${a.id}`} className="underline">
+        <li key={a.id} aria-label={a.title} className={rowClass}>
+          <RowIcon
+            className={a.status === 'scheduled' ? undefined : 'bg-muted text-muted-foreground'}
+          >
+            <CalendarDays aria-hidden />
+          </RowIcon>
+          <span className="min-w-0 flex-1">
+            <RowLink to={`/appointments/${a.id}`} className="block truncate">
               {a.title}
-            </Link>
-            <span className="block text-sm text-gray-600">
+            </RowLink>
+            <span className="block truncate text-sm text-muted-foreground">
               {formatDateTime(a.starts_at)}
               {a.provider && ` · ${a.provider}`}
             </span>
           </span>
-          {a.status && <span className="text-sm">{statusLabel[a.status]}</span>}
+          {a.status && <Badge variant={statusVariant[a.status]}>{statusLabel[a.status]}</Badge>}
+          <RowChevron />
         </li>
       ))}
     </ul>

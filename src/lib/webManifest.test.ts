@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { APPLE_TOUCH_ICON, webManifest } from './webManifest';
+import { APPLE_TOUCH_ICON, BACKGROUND_COLOR, THEME_COLOR, webManifest } from './webManifest';
 
 // Width and height from a PNG's IHDR chunk.
 function pngSize(publicPath: string): { width: number; height: number } {
@@ -32,5 +32,17 @@ describe('webManifest', () => {
 
   it('has a 180 px apple-touch-icon for iOS', () => {
     expect(pngSize(APPLE_TOUCH_ICON)).toEqual({ width: 180, height: 180 });
+  });
+
+  it('uses the light theme tokens from index.css for its colors', () => {
+    const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+    const light = css.slice(css.indexOf(':root {'), css.indexOf('@media'));
+    const token = (name: string) => new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(light)?.[1];
+    expect(THEME_COLOR).toBe(token('primary'));
+    expect(BACKGROUND_COLOR).toBe(token('background'));
+    expect(webManifest).toMatchObject({
+      theme_color: THEME_COLOR,
+      background_color: BACKGROUND_COLOR,
+    });
   });
 });

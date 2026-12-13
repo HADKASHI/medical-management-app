@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { LogOut } from 'lucide-react';
+import { useNavigate } from 'react-router';
 import { BackupSection } from '@/features/backups/BackupSection';
 import { NotificationsSection } from '@/features/push/NotificationsSection';
 import { browserPushCleanup } from '@/features/push/pushQueries';
@@ -16,8 +17,9 @@ import { WorkCalendarForm } from '@/features/settings/WorkCalendarForm';
 import { queryCachePersister, queryClient } from '@/lib/queryClient';
 import { signOut } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
-
-const buttonClass = 'block rounded border border-gray-300 px-4 py-2 disabled:opacity-50';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { Loading, Page, Section } from '@/components/Page';
 
 export function SettingsPage() {
   const navigate = useNavigate();
@@ -46,40 +48,30 @@ export function SettingsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-xl space-y-4 p-4">
-      <h1 className="text-2xl font-semibold">Settings</h1>
+    <Page title="Settings">
       <NotificationsSection />
       <DailyAlertTimeSection />
       <LeadTimesSection />
       <WorkCalendarSection />
       <BackupAuthenticator />
       <BackupSection />
-      <h2 className="text-lg font-semibold">Session</h2>
-      <button
-        type="button"
-        disabled={busy}
-        className={buttonClass}
-        onClick={() => handleSignOut(false)}
-      >
-        Sign out
-      </button>
-      <button
-        type="button"
-        disabled={busy}
-        className={buttonClass}
-        onClick={() => handleSignOut(true)}
-      >
-        Sign out everywhere
-      </button>
-      {error && (
-        <p role="alert" className="text-red-700">
-          {error}
-        </p>
-      )}
-      <Link to="/" className="underline">
-        Home
-      </Link>
-    </main>
+      <Section title="Session">
+        <div className="grid gap-2">
+          <Button variant="outline" disabled={busy} onClick={() => handleSignOut(false)}>
+            <LogOut aria-hidden />
+            Sign out
+          </Button>
+          <Button variant="destructive-outline" disabled={busy} onClick={() => handleSignOut(true)}>
+            Sign out everywhere
+          </Button>
+        </div>
+        {error && (
+          <Alert role="alert" variant="destructive">
+            {error}
+          </Alert>
+        )}
+      </Section>
+    </Page>
   );
 }
 
@@ -89,13 +81,12 @@ function LeadTimesSection() {
   const days = settings.data?.authorization_lead_days;
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Authorization lead times</h2>
-      <p className="text-sm text-gray-600">
+    <Section title="Authorization lead times">
+      <p className="text-sm text-muted-foreground">
         An Authorization enters the Alerts list at the first notice and stays until it is renewed or
         archived.
       </p>
-      {settings.isPending && <p>Loading…</p>}
+      {settings.isPending && <Loading />}
       {days && (
         <LeadTimesForm
           key={days.join(',')}
@@ -104,13 +95,17 @@ function LeadTimesSection() {
           onSubmit={(next) => save.mutate(next)}
         />
       )}
-      {save.isSuccess && <p role="status">Lead times saved.</p>}
-      {(settings.error ?? save.error) && (
-        <p role="alert" className="text-red-700">
-          {(settings.error ?? save.error)!.message}
-        </p>
+      {save.isSuccess && (
+        <Alert role="status" variant="success">
+          Lead times saved.
+        </Alert>
       )}
-    </section>
+      {(settings.error ?? save.error) && (
+        <Alert role="alert" variant="destructive">
+          {(settings.error ?? save.error)!.message}
+        </Alert>
+      )}
+    </Section>
   );
 }
 
@@ -120,13 +115,12 @@ function DailyAlertTimeSection() {
   const time = settings.data?.daily_alert_time;
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Daily Alert Time</h2>
-      <p className="text-sm text-gray-600">
+    <Section title="Daily Alert Time">
+      <p className="text-sm text-muted-foreground">
         Low Stock and Authorization Alerts due that day come as one notification at this time
         (Israel time).
       </p>
-      {settings.isPending && <p>Loading…</p>}
+      {settings.isPending && <Loading />}
       {time && (
         <DailyAlertTimeForm
           key={time}
@@ -135,13 +129,17 @@ function DailyAlertTimeSection() {
           onSubmit={(next) => save.mutate(next)}
         />
       )}
-      {save.isSuccess && <p role="status">Daily Alert Time saved.</p>}
-      {(settings.error ?? save.error) && (
-        <p role="alert" className="text-red-700">
-          {(settings.error ?? save.error)!.message}
-        </p>
+      {save.isSuccess && (
+        <Alert role="status" variant="success">
+          Daily Alert Time saved.
+        </Alert>
       )}
-    </section>
+      {(settings.error ?? save.error) && (
+        <Alert role="alert" variant="destructive">
+          {(settings.error ?? save.error)!.message}
+        </Alert>
+      )}
+    </Section>
   );
 }
 
@@ -150,14 +148,13 @@ function WorkCalendarSection() {
   const save = useSaveWorkCalendarEmail();
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Work calendar</h2>
-      <p className="text-sm text-gray-600">
+    <Section title="Work calendar">
+      <p className="text-sm text-muted-foreground">
         New Appointments with &ldquo;Send to work calendar&rdquo; on are sent to this address as a
         &ldquo;Personal appointment&rdquo; invite, including the Travel Buffers. Leave it empty to
         send none.
       </p>
-      {settings.isPending && <p>Loading…</p>}
+      {settings.isPending && <Loading />}
       {settings.data && (
         <WorkCalendarForm
           key={settings.data.work_calendar_email ?? ''}
@@ -166,12 +163,16 @@ function WorkCalendarSection() {
           onSubmit={(address) => save.mutate(address)}
         />
       )}
-      {save.isSuccess && <p role="status">Work address saved.</p>}
-      {(settings.error ?? save.error) && (
-        <p role="alert" className="text-red-700">
-          {(settings.error ?? save.error)!.message}
-        </p>
+      {save.isSuccess && (
+        <Alert role="status" variant="success">
+          Work address saved.
+        </Alert>
       )}
-    </section>
+      {(settings.error ?? save.error) && (
+        <Alert role="alert" variant="destructive">
+          {(settings.error ?? save.error)!.message}
+        </Alert>
+      )}
+    </Section>
   );
 }

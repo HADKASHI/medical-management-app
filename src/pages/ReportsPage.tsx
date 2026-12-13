@@ -6,6 +6,13 @@ import { useRenewalChains, type RenewalChain } from '@/features/reports/renewals
 import { useVisits, type Visit } from '@/features/reports/visits';
 import { useStockItems, type StockItem } from '@/features/stock/stockItems';
 import { formatInApp, todayInApp } from '@/lib/time';
+import { Alert } from '@/components/ui/alert';
+import { NativeSelect } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { EmptyState, Loading, Page } from '@/components/Page';
+import { Badge } from '@/components/ui/badge';
 
 /** The first of the current month in the owner's time zone: "2026-02-01". */
 function currentMonth() {
@@ -32,16 +39,19 @@ const TABS = ['Doses', 'Renewals', 'Visits'] as const;
 export function ReportsPage() {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Doses');
   return (
-    <main className="mx-auto max-w-3xl space-y-4 p-4">
-      <h1 className="text-2xl font-semibold">Reports</h1>
-      <div role="tablist" aria-label="Reports" className="flex gap-2 border-b">
+    <Page title="Reports">
+      <div
+        role="tablist"
+        aria-label="Reports"
+        className="grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1"
+      >
         {TABS.map((name) => (
           <button
             key={name}
             type="button"
             role="tab"
             aria-selected={tab === name}
-            className={`px-3 py-1 ${tab === name ? 'border-b-2 border-black font-semibold' : ''}`}
+            className={`h-9 rounded-lg text-sm font-medium transition-colors ${tab === name ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}
             onClick={() => setTab(name)}
           >
             {name}
@@ -53,10 +63,7 @@ export function ReportsPage() {
         {tab === 'Renewals' && <RenewalsTab />}
         {tab === 'Visits' && <VisitsTab />}
       </div>
-      <Link to="/" className="underline">
-        Home
-      </Link>
-    </main>
+    </Page>
   );
 }
 
@@ -70,21 +77,17 @@ function StockItemFilter({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="flex items-center gap-2">
+    <Label>
       Stock Item
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="rounded border px-2 py-1"
-      >
+      <NativeSelect value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="all">All</option>
         {items.map((item) => (
           <option key={item.id} value={item.id}>
             {item.name}
           </option>
         ))}
-      </select>
-    </label>
+      </NativeSelect>
+    </Label>
   );
 }
 
@@ -100,32 +103,32 @@ function DosesTab() {
     <>
       <StockItemFilter items={items ?? []} value={itemId} onChange={setItemId} />
       <div className="flex items-center gap-2">
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="icon"
           aria-label="Previous month"
-          className="rounded border px-2"
           onClick={() => setMonth(addMonths(month, -1))}
         >
-          ‹
-        </button>
-        <span className="min-w-36 text-center font-medium">{monthLabel(month)}</span>
-        <button
-          type="button"
+          <ChevronLeft aria-hidden />
+        </Button>
+        <span className="flex-1 text-center text-lg font-semibold">{monthLabel(month)}</span>
+        <Button
+          variant="outline"
+          size="icon"
           aria-label="Next month"
-          className="rounded border px-2 disabled:opacity-40"
           disabled={month >= latest}
           onClick={() => setMonth(addMonths(month, 1))}
         >
-          ›
-        </button>
+          <ChevronRight aria-hidden />
+        </Button>
       </div>
       {(itemsError ?? error) && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {(itemsError ?? error)?.message}
-        </p>
+        </Alert>
       )}
       <Remaining items={filtered.filter((item) => !item.archived_at)} />
-      {isPending && <p>Loading…</p>}
+      {isPending && <Loading />}
       {report && (
         <DoseHistory
           month={month}
@@ -147,14 +150,17 @@ function Legend() {
     ['none', 'No Dose due'],
   ] as const;
   return (
-    <ul aria-label="Legend" className="flex flex-wrap gap-3 text-sm">
+    <ul
+      aria-label="Legend"
+      className="flex flex-wrap gap-x-4 gap-y-2 px-1 text-sm text-muted-foreground"
+    >
       {entries.map(([status, label]) => (
         <li key={status} className="flex items-center gap-1">
           <span className={`block size-3 rounded-sm border ${STATUS_CLASS[status]}`} />
           {label}
         </li>
       ))}
-      <li className="font-semibold text-red-700">Red: at or below threshold</li>
+      <li className="w-full font-semibold text-destructive">Red: at or below threshold</li>
     </ul>
   );
 }
@@ -166,40 +172,45 @@ function formatQuantity(quantity: number, unit: string) {
 
 function Remaining({ items }: { items: StockItem[] }) {
   return (
-    <table aria-label="Remaining" className="w-full text-left">
-      <thead>
-        <tr>
-          <th>Item</th>
-          <th>Left</th>
-          <th>Red at or below</th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((item) => {
-          const red = item.quantity <= item.low_stock_threshold;
-          return (
-            <tr
-              key={item.id}
-              data-red={red}
-              className={red ? 'font-semibold text-red-700' : undefined}
-            >
-              <td>{item.name}</td>
-              <td>{formatQuantity(item.quantity, item.unit)}</td>
-              <td>{item.low_stock_threshold}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <div className="animate-rise overflow-hidden rounded-2xl bg-card shadow-sm ring-1 ring-card-ring">
+      <table
+        aria-label="Remaining"
+        className="w-full text-left text-sm [&_td]:px-4 [&_td]:py-2.5 [&_th]:px-4 [&_th]:py-2.5"
+      >
+        <thead className="bg-muted text-xs tracking-wider text-muted-foreground uppercase">
+          <tr>
+            <th>Item</th>
+            <th>Left</th>
+            <th>Red at or below</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => {
+            const red = item.quantity <= item.low_stock_threshold;
+            return (
+              <tr
+                key={item.id}
+                data-red={red}
+                className={red ? 'border-t font-semibold text-destructive' : 'border-t'}
+              >
+                <td>{item.name}</td>
+                <td>{formatQuantity(item.quantity, item.unit)}</td>
+                <td>{item.low_stock_threshold}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 const STATUS_CLASS: Record<MonthDose['status'] | 'none', string> = {
   taken: 'bg-green-600 border-green-600',
-  skipped: 'bg-gray-400 border-gray-400',
+  skipped: 'bg-slate-400 border-slate-400',
   missed: 'bg-red-600 border-red-600',
   pending: 'bg-amber-300 border-amber-400',
-  none: 'border-gray-300',
+  none: 'border-border bg-muted',
 };
 
 /** Every local date of the month: "2026-02-01" … "2026-02-28". */
@@ -271,14 +282,17 @@ function MedicationCard({
   const days = daysOf(month);
 
   return (
-    <section aria-label={item.name} className="space-y-2 rounded border p-3">
+    <section
+      aria-label={item.name}
+      className="animate-rise space-y-3 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-card-ring"
+    >
       <h2 className="text-lg font-semibold">{item.name}</h2>
       {times.length > 0 && (
         <>
-          <p className="flex gap-4">
-            <span>Taken {count('taken')}</span>
-            <span>Skipped {count('skipped')}</span>
-            <span className="text-red-700">Missed {count('missed')}</span>
+          <p className="flex gap-2 text-sm">
+            <Badge variant="success">Taken {count('taken')}</Badge>
+            <Badge variant="secondary">Skipped {count('skipped')}</Badge>
+            <Badge variant="destructive">Missed {count('missed')}</Badge>
           </p>
           <div className="overflow-x-auto">
             <table className="border-separate border-spacing-0.5">
@@ -340,10 +354,10 @@ function MedicationCard({
         </div>
       )}
       {selected && (
-        <p role="status">
+        <Alert role="status" variant="info">
           {selected.local_date}, due {selected.local_time.slice(0, 5)}: {selected.status}
           {selected.taken_at && `, taken at ${formatLocalTime(selected.taken_at)}`}
-        </p>
+        </Alert>
       )}
     </section>
   );
@@ -387,12 +401,12 @@ function RenewalsTab() {
     <>
       <StockItemFilter items={items ?? []} value={itemId} onChange={setItemId} />
       {(itemsError ?? error) && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {(itemsError ?? error)?.message}
-        </p>
+        </Alert>
       )}
-      {isPending && <p>Loading…</p>}
-      {chains && shown.length === 0 && <p>No Authorizations.</p>}
+      {isPending && <Loading />}
+      {chains && shown.length === 0 && <EmptyState>No Authorizations.</EmptyState>}
       {shown.map((chain) => (
         <RenewalCard key={chain.current.id} chain={chain} today={today} />
       ))}
@@ -406,11 +420,14 @@ function RenewalCard({ chain, today }: { chain: RenewalChain; today: string }) {
   const red = daysLeft < 30;
   const previous = links.length - 1;
   return (
-    <section aria-label={current.covers} className="space-y-2 rounded border p-3">
+    <section
+      aria-label={current.covers}
+      className="animate-rise space-y-3 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-card-ring"
+    >
       <h2 className="text-lg font-semibold">{current.covers}</h2>
-      <p className="flex flex-wrap gap-x-4 text-sm">
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <span>Expires {formatLocalDate(current.expires_on, true)}</span>
-        <span data-red={red} className={red ? 'font-semibold text-red-700' : undefined}>
+        <span data-red={red} className={red ? 'font-semibold text-destructive' : 'text-foreground'}>
           {daysLeftLabel(daysLeft)}
         </span>
         <span>{authorizationTypeLabels[current.type]}</span>
@@ -419,14 +436,16 @@ function RenewalCard({ chain, today }: { chain: RenewalChain; today: string }) {
         </span>
         {current.archived_at && <span>Archived</span>}
       </p>
-      <ol aria-label="Renewal chain" className="space-y-2 border-l-2 pl-3">
+      <ol aria-label="Renewal chain" className="space-y-2 border-l-2 border-primary/40 pl-3">
         {links.map((link) => (
           <li key={link.id}>
             <p>
               <span className="font-medium">{link.reference_number}</span>{' '}
               {link.issued_on ? formatLocalDate(link.issued_on, true) : '?'} →{' '}
               {formatLocalDate(link.expires_on, true)}{' '}
-              <span className="text-sm text-gray-600">{link.renewed ? 'renewed' : 'current'}</span>
+              <span className="text-sm text-muted-foreground">
+                {link.renewed ? 'renewed' : 'current'}
+              </span>
             </p>
             {link.restocks.length > 0 && (
               <ul aria-label={`Restocks under ${link.reference_number}`} className="pl-3 text-sm">
@@ -461,28 +480,24 @@ function VisitsTab() {
 
   return (
     <>
-      <label className="flex items-center gap-2">
+      <Label>
         Provider
-        <select
-          value={provider}
-          onChange={(event) => setProvider(event.target.value)}
-          className="rounded border px-2 py-1"
-        >
+        <NativeSelect value={provider} onChange={(event) => setProvider(event.target.value)}>
           <option value="all">All</option>
           {providers.map((name) => (
             <option key={name} value={name}>
               {name}
             </option>
           ))}
-        </select>
-      </label>
+        </NativeSelect>
+      </Label>
       {error && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {error.message}
-        </p>
+        </Alert>
       )}
-      {isPending && <p>Loading…</p>}
-      {visits && shown.length === 0 && <p>No past visits.</p>}
+      {isPending && <Loading />}
+      {visits && shown.length === 0 && <EmptyState>No past visits.</EmptyState>}
       {shown.map((visit) => (
         <VisitCard key={visit.id} visit={visit} />
       ))}
@@ -492,9 +507,12 @@ function VisitsTab() {
 
 function VisitCard({ visit }: { visit: Visit }) {
   return (
-    <section aria-label={visit.title} className="space-y-1 rounded border p-3">
+    <section
+      aria-label={visit.title}
+      className="animate-rise space-y-2 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-card-ring"
+    >
       <h2 className="text-lg font-semibold">{visit.title}</h2>
-      <p className="flex flex-wrap gap-x-4 text-sm">
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <span>{formatVisitDate(visit.starts_at)}</span>
         {visit.provider && <span>{visit.provider}</span>}
         {visit.authorization && <span>{visit.authorization.reference_number}</span>}
@@ -502,9 +520,9 @@ function VisitCard({ visit }: { visit: Visit }) {
       {visit.visit_summary ? (
         <p className="whitespace-pre-wrap">{visit.visit_summary}</p>
       ) : (
-        <p className="flex gap-2">
-          <span className="text-gray-600">No visit summary yet</span>
-          <Link to={`/appointments/${visit.id}`} className="underline">
+        <p className="flex flex-wrap gap-x-2">
+          <span className="text-muted-foreground">No visit summary yet</span>
+          <Link to={`/appointments/${visit.id}`} className="font-medium text-primary">
             Add Visit Summary
           </Link>
         </p>

@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import type { DoseScheduleInput, DoseSchedulePattern } from './doseSchedules';
+import { Button } from '@/components/ui/button';
+import { Input, NativeSelect } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
-const fieldClass = 'block w-full rounded border border-gray-300 px-3 py-2';
-const buttonClass = 'rounded border border-gray-300 px-4 py-2 disabled:opacity-50';
 const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 type TimeRow = { time_of_day: string; amount: string };
@@ -54,10 +55,9 @@ export function DoseScheduleForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      <label className="block">
+      <Label>
         Pattern
-        <select
-          className={fieldClass}
+        <NativeSelect
           value={pattern}
           onChange={(e) => setPattern(e.target.value as DoseSchedulePattern)}
         >
@@ -65,13 +65,16 @@ export function DoseScheduleForm({
           <option value="weekdays">Certain weekdays</option>
           <option value="every_n_days">Every N days</option>
           <option value="as_needed">As Needed</option>
-        </select>
-      </label>
+        </NativeSelect>
+      </Label>
       {pattern === 'weekdays' && (
-        <fieldset className="flex flex-wrap gap-3">
-          <legend>Weekdays</legend>
+        <fieldset className="flex flex-wrap gap-2">
+          <legend className="mb-1.5 text-sm font-medium">Weekdays</legend>
           {weekdayNames.map((name, day) => (
-            <label key={name} className="flex items-center gap-1">
+            <label
+              key={name}
+              className="flex h-11 items-center gap-2 rounded-xl border border-input bg-card px-3 text-base has-checked:border-primary has-checked:bg-accent has-checked:text-accent-foreground has-disabled:opacity-50 [&_input]:size-4"
+            >
               <input
                 type="checkbox"
                 checked={weekdays.includes(day)}
@@ -83,10 +86,9 @@ export function DoseScheduleForm({
         </fieldset>
       )}
       {pattern === 'every_n_days' && (
-        <label className="block">
+        <Label>
           Every N days
-          <input
-            className={fieldClass}
+          <Input
             type="number"
             min="1"
             step="1"
@@ -94,27 +96,25 @@ export function DoseScheduleForm({
             value={intervalDays}
             onChange={(e) => setIntervalDays(e.target.value)}
           />
-        </label>
+        </Label>
       )}
       {pattern !== 'as_needed' && (
         <fieldset className="space-y-2">
-          <legend>Dose Times (Israel time)</legend>
+          <legend className="mb-1.5 text-sm font-medium">Dose Times (Israel time)</legend>
           {times.map((row, index) => (
             <div key={index} className="flex items-end gap-2">
-              <label className="block flex-1">
+              <Label className="flex-1">
                 Time
-                <input
-                  className={fieldClass}
+                <Input
                   type="time"
                   required
                   value={row.time_of_day}
                   onChange={(e) => updateTime(index, { time_of_day: e.target.value })}
                 />
-              </label>
-              <label className="block flex-1">
+              </Label>
+              <Label className="flex-1">
                 Amount
-                <input
-                  className={fieldClass}
+                <Input
                   type="number"
                   step="any"
                   min="0"
@@ -122,39 +122,36 @@ export function DoseScheduleForm({
                   value={row.amount}
                   onChange={(e) => updateTime(index, { amount: e.target.value })}
                 />
-              </label>
+              </Label>
               {times.length > 1 && (
-                <button
-                  type="button"
-                  className={buttonClass}
+                <Button
+                  variant="outline"
                   onClick={() => setTimes((rows) => rows.filter((_, i) => i !== index))}
                 >
                   Remove
-                </button>
+                </Button>
               )}
             </div>
           ))}
-          <button
-            type="button"
-            className={buttonClass}
+          <Button
+            variant="outline"
             onClick={() => setTimes((rows) => [...rows, { time_of_day: '', amount: '1' }])}
           >
             Add time
-          </button>
+          </Button>
         </fieldset>
       )}
-      <label className="block">
+      <Label>
         Starts on
-        <input
-          className={fieldClass}
+        <Input
           type="date"
           value={effectiveFrom}
           onChange={(e) => setEffectiveFrom(e.target.value)}
         />
-      </label>
-      <button type="submit" disabled={submitting} className={buttonClass}>
+      </Label>
+      <Button type="submit" className="w-full" disabled={submitting}>
         Save schedule
-      </button>
+      </Button>
     </form>
   );
 }
