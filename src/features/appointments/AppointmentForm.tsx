@@ -3,8 +3,10 @@ import type { Authorization } from '@/features/authorizations/authorizations';
 import { authorizationTitle } from '@/features/authorizations/labels';
 import type { AppointmentInput } from './appointments';
 import { fromLocalInput, toLocalInput } from './dateTime';
-
-const fieldClass = 'block w-full rounded border border-gray-300 px-3 py-2';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { CheckLabel, Label } from '@/components/ui/label';
 
 /**
  * Create or edit an Appointment. Start and end are entered in the device's
@@ -64,19 +66,13 @@ export function AppointmentForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      <label className="block">
+      <Label>
         Title
-        <input
-          className={fieldClass}
-          required
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-      </label>
-      <label className="block">
+        <Input required value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Label>
+      <Label>
         Start
-        <input
-          className={fieldClass}
+        <Input
           type="datetime-local"
           required
           value={startsAt}
@@ -91,42 +87,35 @@ export function AppointmentForm({
             }
           }}
         />
-      </label>
-      <label className="block">
+      </Label>
+      <Label>
         End
-        <input
-          className={fieldClass}
+        <Input
           type="datetime-local"
           required
           value={endsAt}
           onChange={(e) => setEndsAt(e.target.value)}
         />
-      </label>
-      <label className="block">
+      </Label>
+      <Label>
         Provider
-        <input
-          className={fieldClass}
+        <Input
           placeholder="Doctor, clinic or therapist"
           value={provider}
           onChange={(e) => setProvider(e.target.value)}
         />
-      </label>
-      <label className="block">
+      </Label>
+      <Label>
         Location
-        <input
-          className={fieldClass}
-          value={location}
-          onChange={(e) => setLocation(e.target.value)}
-        />
-      </label>
-      <label className="block">
+        <Input value={location} onChange={(e) => setLocation(e.target.value)} />
+      </Label>
+      <Label>
         Notes
-        <textarea className={fieldClass} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
-      <label className="block">
+        <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Label>
+      <Label>
         Travel Buffer before (minutes)
-        <input
-          className={fieldClass}
+        <Input
           type="number"
           min="0"
           step="1"
@@ -134,11 +123,10 @@ export function AppointmentForm({
           value={bufferBefore}
           onChange={(e) => setBufferBefore(e.target.value)}
         />
-      </label>
-      <label className="block">
+      </Label>
+      <Label>
         Travel Buffer after (minutes)
-        <input
-          className={fieldClass}
+        <Input
           type="number"
           min="0"
           step="1"
@@ -146,42 +134,34 @@ export function AppointmentForm({
           value={bufferAfter}
           onChange={(e) => setBufferAfter(e.target.value)}
         />
-      </label>
-      <label className="block">
+      </Label>
+      <Label>
         Authorization
-        <select
-          className={fieldClass}
-          value={authorizationId}
-          onChange={(e) => setAuthorizationId(e.target.value)}
-        >
+        <NativeSelect value={authorizationId} onChange={(e) => setAuthorizationId(e.target.value)}>
           <option value="">None</option>
           {offered.map((a) => (
             <option key={a.id} value={a.id}>
               {`${authorizationTitle(a)}: ${a.covers}`}
             </option>
           ))}
-        </select>
-      </label>
-      <label className="flex items-center gap-2">
+        </NativeSelect>
+      </Label>
+      <CheckLabel className="rounded-xl border border-input bg-card px-3">
         <input
           type="checkbox"
           checked={sendToWork}
           onChange={(e) => setSendToWork(e.target.checked)}
         />
         Send to work calendar
-      </label>
+      </CheckLabel>
       {invalid && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {invalid}
-        </p>
+        </Alert>
       )}
-      <button
-        type="submit"
-        disabled={submitting}
-        className="rounded border border-gray-300 px-4 py-2 disabled:opacity-50"
-      >
+      <Button type="submit" className="w-full" disabled={submitting}>
         Save
-      </button>
+      </Button>
     </form>
   );
 }

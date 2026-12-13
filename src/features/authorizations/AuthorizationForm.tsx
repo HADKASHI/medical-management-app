@@ -2,8 +2,9 @@ import { useState, type FormEvent } from 'react';
 import type { StockItem } from '@/features/stock/stockItems';
 import type { AuthorizationInput, AuthorizationType } from './authorizations';
 import { authorizationTypeLabels } from './labels';
-
-const fieldClass = 'block w-full rounded border border-gray-300 px-3 py-2';
+import { Button } from '@/components/ui/button';
+import { Input, NativeSelect } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 /** The form's starting values; an empty expiry date leaves the field blank. */
 export type AuthorizationDraft = Omit<AuthorizationInput, 'expires_on'> & {
@@ -47,80 +48,60 @@ export function AuthorizationForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      <label className="block">
+      <Label>
         Type
-        <select
-          className={fieldClass}
-          value={type}
-          onChange={(e) => setType(e.target.value as AuthorizationType)}
-        >
+        <NativeSelect value={type} onChange={(e) => setType(e.target.value as AuthorizationType)}>
           {Object.entries(authorizationTypeLabels).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
             </option>
           ))}
-        </select>
-      </label>
-      <label className="block">
+        </NativeSelect>
+      </Label>
+      <Label>
         Reference number
-        <input
-          className={fieldClass}
+        <Input
           required
           value={referenceNumber}
           onChange={(e) => setReferenceNumber(e.target.value)}
         />
-      </label>
-      <label className="block">
+      </Label>
+      <Label>
         Covers
-        <input
-          className={fieldClass}
+        <Input
           required
           placeholder="Medication A, 3 months"
           value={covers}
           onChange={(e) => setCovers(e.target.value)}
         />
-      </label>
-      <label className="block">
+      </Label>
+      <Label>
         Stock Item
-        <select
-          className={fieldClass}
-          value={stockItemId}
-          onChange={(e) => setStockItemId(e.target.value)}
-        >
+        <NativeSelect value={stockItemId} onChange={(e) => setStockItemId(e.target.value)}>
           <option value="">None</option>
           {stockItems.map((item) => (
             <option key={item.id} value={item.id}>
               {item.strength ? `${item.name} ${item.strength}` : item.name}
             </option>
           ))}
-        </select>
-      </label>
-      <label className="block">
+        </NativeSelect>
+      </Label>
+      <Label>
         Issued on
-        <input
-          className={fieldClass}
-          type="date"
-          value={issuedOn}
-          onChange={(e) => setIssuedOn(e.target.value)}
-        />
-      </label>
-      <label className="block">
+        <Input type="date" value={issuedOn} onChange={(e) => setIssuedOn(e.target.value)} />
+      </Label>
+      <Label>
         Expires on
-        <input
-          className={fieldClass}
+        <Input
           type="date"
           required
           value={expiresOn}
           onChange={(e) => setExpiresOn(e.target.value)}
         />
-      </label>
-      <button
-        type="submit"
-        disabled={submitting}
-        className="rounded border border-gray-300 px-4 py-2 disabled:opacity-50"
-      >
+      </Label>
+      <Button type="submit" className="w-full" disabled={submitting}>
         Save
-      </button>
+      </Button>
     </form>
   );
 }

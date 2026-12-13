@@ -1,5 +1,8 @@
 import { formatAppDateTime, todayInApp } from '@/lib/time';
 import { useExportAllData, useLastBackup } from './backups';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { Section } from '@/components/Page';
 
 /** Saves a JSON document as a file download. */
 function saveJsonFile(fileName: string, doc: unknown) {
@@ -19,17 +22,15 @@ export function BackupSection() {
   const exportData = useExportAllData();
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Backups and export</h2>
+    <Section title="Backups and export">
       {lastBackup.data !== undefined && (
         <p>
           Last backup: {lastBackup.data === null ? 'never' : formatAppDateTime(lastBackup.data)}
         </p>
       )}
-      <button
-        type="button"
+      <Button
+        variant="outline"
         disabled={exportData.isPending}
-        className="block rounded border border-gray-300 px-4 py-2 disabled:opacity-50"
         onClick={() =>
           exportData.mutate(undefined, {
             onSuccess: (doc) => saveJsonFile(`medical-export-${todayInApp()}.json`, doc),
@@ -37,12 +38,12 @@ export function BackupSection() {
         }
       >
         Export all data
-      </button>
+      </Button>
       {(lastBackup.error ?? exportData.error) && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {(lastBackup.error ?? exportData.error)!.message}
-        </p>
+        </Alert>
       )}
-    </section>
+    </Section>
   );
 }

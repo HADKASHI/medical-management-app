@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { DoseScheduleSection } from '@/features/doses/DoseScheduleSection';
 import { StockChangesSection } from '@/features/stock/StockChangesSection';
 import { StockItemForm } from '@/features/stock/StockItemForm';
@@ -9,6 +9,11 @@ import {
   type StockItemEdit,
   type StockItemInput,
 } from '@/features/stock/stockItems';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { EmptyState, Loading, Page } from '@/components/Page';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 
 /** Create a Stock Item (`/stock/new`) or edit and archive one (`/stock/:id`). */
 export function StockItemPage() {
@@ -20,15 +25,12 @@ export function StockItemPage() {
   const item = id ? items.data?.find((i) => i.id === id) : undefined;
   const error = save.error ?? archive.error;
 
-  if (id && items.isPending) return <p className="p-4">Loading…</p>;
+  if (id && items.isPending) return <Loading />;
   if (id && !item) {
     return (
-      <main className="mx-auto max-w-xl space-y-4 p-4">
-        <p>Stock Item not found.</p>
-        <Link to="/stock" className="underline">
-          Stock
-        </Link>
-      </main>
+      <Page back={{ to: '/stock', label: 'Stock' }}>
+        <EmptyState>Stock Item not found.</EmptyState>
+      </Page>
     );
   }
 
@@ -39,32 +41,33 @@ export function StockItemPage() {
   }
 
   return (
-    <main className="mx-auto max-w-xl space-y-4 p-4">
-      <h1 className="text-2xl font-semibold">{item ? 'Edit Stock Item' : 'New Stock Item'}</h1>
-      {item?.archived_at && <p className="text-gray-600">Archived</p>}
-      <StockItemForm initial={item} submitting={save.isPending} onSubmit={handleSubmit} />
+    <Page
+      title={item ? 'Edit Stock Item' : 'New Stock Item'}
+      back={{ to: '/stock', label: 'Stock' }}
+    >
+      {item?.archived_at && <Badge variant="secondary">Archived</Badge>}
+      <Card className="animate-rise p-4">
+        <StockItemForm initial={item} submitting={save.isPending} onSubmit={handleSubmit} />
+      </Card>
       {item && !item.archived_at && (
-        <button
-          type="button"
+        <Button
+          variant="destructive-outline"
+          className="w-full"
           disabled={archive.isPending}
-          className="rounded border border-gray-300 px-4 py-2 disabled:opacity-50"
           onClick={() => archive.mutate(item.id, { onSuccess: () => navigate('/stock') })}
         >
           Archive
-        </button>
+        </Button>
       )}
       {error && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {error.message}
-        </p>
+        </Alert>
       )}
       {item && !item.archived_at && <StockChangesSection item={item} />}
       {item && item.kind === 'medication' && !item.archived_at && (
         <DoseScheduleSection stockItemId={item.id} />
       )}
-      <Link to="/stock" className="block underline">
-        Stock
-      </Link>
-    </main>
+    </Page>
   );
 }

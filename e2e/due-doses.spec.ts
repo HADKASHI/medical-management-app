@@ -36,7 +36,8 @@ test('a Dose made due by app.tick() is taken from Due Doses, and stock goes down
   await makeDoseDueNow(owner.email, name);
   await signIn(page, owner);
 
-  await page.getByRole('link', { name: 'Due Doses' }).click();
+  // Home's own link; the tab bar has one of the same name.
+  await page.getByRole('main').getByRole('link', { name: 'Due Doses' }).click();
   const row = page.getByRole('listitem', { name });
   await expect(row.getByText('1 pill')).toBeVisible();
   await row.getByRole('button', { name: 'Taken' }).click();

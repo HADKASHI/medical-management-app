@@ -1,4 +1,6 @@
+import { ChevronLeft } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
+import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
 
 /**
@@ -10,6 +12,7 @@ export function Page({
   eyebrow,
   subtitle,
   action,
+  back,
   className,
   children,
   ...props
@@ -20,9 +23,20 @@ export function Page({
   /** A muted line under the title. */
   subtitle?: ReactNode;
   action?: ReactNode;
+  /** A back link above the title, e.g. { to: '/stock', label: 'Stock' }. */
+  back?: { to: string; label: string };
 }) {
   return (
     <main className={cn('mx-auto max-w-xl space-y-4 px-4 pt-6 pb-6', className)} {...props}>
+      {back && (
+        <Link
+          to={back.to}
+          className="-mb-2 -ml-1.5 inline-flex h-11 items-center gap-0.5 font-medium text-primary"
+        >
+          <ChevronLeft className="size-5" aria-hidden />
+          {back.label}
+        </Link>
+      )}
       {title !== undefined && (
         <header className="flex min-h-11 animate-rise items-end justify-between gap-3">
           <div className="min-w-0">
@@ -54,5 +68,28 @@ export function EmptyState({ icon, children }: { icon?: ReactNode; children: Rea
       {icon}
       <p>{children}</p>
     </div>
+  );
+}
+
+/** A titled block of a screen on its own card, e.g. a form under a list. */
+export function Section({
+  title,
+  description,
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<'section'>, 'title'> & { title: ReactNode; description?: ReactNode }) {
+  return (
+    <section
+      className={cn(
+        'animate-rise space-y-3 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-card-ring',
+        className,
+      )}
+      {...props}
+    >
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {description && <p className="text-sm text-muted-foreground">{description}</p>}
+      {children}
+    </section>
   );
 }

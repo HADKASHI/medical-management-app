@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { leadDaysError, type LeadDays } from './leadDays';
-
-const fieldClass = 'block w-full rounded border border-gray-300 px-3 py-2';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 const fields = ['First notice', 'Second notice', 'Last notice'] as const;
 
@@ -32,10 +34,9 @@ export function LeadTimesForm({
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-3">
       {fields.map((label, i) => (
-        <label key={label} className="block">
+        <Label key={label}>
           {label} (days before expiry)
-          <input
-            className={fieldClass}
+          <Input
             type="number"
             inputMode="numeric"
             min="0"
@@ -44,20 +45,16 @@ export function LeadTimesForm({
             value={days[i]}
             onChange={(e) => setDays((prev) => prev.map((d, j) => (j === i ? e.target.value : d)))}
           />
-        </label>
+        </Label>
       ))}
       {error && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {error}
-        </p>
+        </Alert>
       )}
-      <button
-        type="submit"
-        disabled={submitting}
-        className="rounded border border-gray-300 px-4 py-2 disabled:opacity-50"
-      >
+      <Button type="submit" disabled={submitting}>
         Save lead times
-      </button>
+      </Button>
     </form>
   );
 }

@@ -20,7 +20,8 @@ test('a Restock in packs raises the shown stock and clears a Low Stock Alert', a
   await expect(row.getByText('4 pill')).toBeVisible();
 
   await page.getByRole('link', { name: 'Home' }).click();
-  await page.getByRole('link', { name: 'Alerts' }).click();
+  // Home's own link; the tab bar has one of the same name.
+  await page.getByRole('main').getByRole('link', { name: 'Alerts' }).click();
   const alert = page.getByRole('list', { name: 'Alerts' }).getByRole('link', {
     name: `${name}: 4 pills left`,
   });
@@ -33,7 +34,8 @@ test('a Restock in packs raises the shown stock and clears a Low Stock Alert', a
   await expect(page.getByRole('status')).toHaveText('Restock saved.');
   await expect(page.getByText('In stock: 64 pill')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Stock', exact: true }).click();
+  // The screen's back link; the tab bar has one of the same name.
+  await page.getByRole('main').getByRole('link', { name: 'Stock', exact: true }).click();
   await expect(page.getByRole('listitem', { name }).getByText('64 pill')).toBeVisible();
 
   await page.goto('/alerts');

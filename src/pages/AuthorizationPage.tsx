@@ -1,3 +1,4 @@
+import { RefreshCw } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   AuthorizationForm,
@@ -12,6 +13,11 @@ import {
   type AuthorizationInput,
 } from '@/features/authorizations/authorizations';
 import { useStockItems } from '@/features/stock/stockItems';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { EmptyState, Loading, Page } from '@/components/Page';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 
 /** A Renewal starts from the old Authorization, with new dates still to enter. */
 function renewalDraft(old: Authorization): AuthorizationDraft {
@@ -41,15 +47,12 @@ export function AuthorizationPage({ renew = false }: { renew?: boolean }) {
   const error = save.error ?? archive.error ?? remove.error;
   const backToList = () => navigate('/authorizations');
 
-  if (id && authorizations.isPending) return <p className="p-4">Loading…</p>;
+  if (id && authorizations.isPending) return <Loading />;
   if (id && !authorization) {
     return (
-      <main className="mx-auto max-w-xl space-y-4 p-4">
-        <p>Authorization not found.</p>
-        <Link to="/authorizations" className="underline">
-          Authorizations
-        </Link>
-      </main>
+      <Page back={{ to: '/authorizations', label: 'Authorizations' }}>
+        <EmptyState>Authorization not found.</EmptyState>
+      </Page>
     );
   }
 
@@ -75,58 +78,58 @@ export function AuthorizationPage({ renew = false }: { renew?: boolean }) {
       : 'New Authorization';
 
   return (
-    <main className="mx-auto max-w-xl space-y-4 p-4">
-      <h1 className="text-2xl font-semibold">{heading}</h1>
-      {editing?.renewed && <p className="text-gray-600">Renewed</p>}
-      {editing?.archived_at && <p className="text-gray-600">Archived</p>}
-      <AuthorizationForm
-        key={heading}
-        initial={initial}
-        stockItems={selectable}
-        submitting={save.isPending}
-        onSubmit={handleSubmit}
-      />
+    <Page title={heading} back={{ to: '/authorizations', label: 'Authorizations' }}>
+      {(editing?.renewed || editing?.archived_at) && (
+        <div className="flex gap-2">
+          {editing.renewed && <Badge variant="secondary">Renewed</Badge>}
+          {editing.archived_at && <Badge variant="secondary">Archived</Badge>}
+        </div>
+      )}
+      <Card className="animate-rise p-4">
+        <AuthorizationForm
+          key={heading}
+          initial={initial}
+          stockItems={selectable}
+          submitting={save.isPending}
+          onSubmit={handleSubmit}
+        />
+      </Card>
       {editing && (
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {!editing.renewed && !editing.archived_at && (
-            <Link
-              to={`/authorizations/${editing.id}/renew`}
-              className="rounded border border-gray-300 px-4 py-2"
-            >
-              Renew
-            </Link>
+            <Button asChild variant="soft" className="col-span-2">
+              <Link to={`/authorizations/${editing.id}/renew`}>
+                <RefreshCw aria-hidden />
+                Renew
+              </Link>
+            </Button>
           )}
           {!editing.archived_at && (
-            <button
-              type="button"
+            <Button
+              variant="outline"
               disabled={archive.isPending}
-              className="rounded border border-gray-300 px-4 py-2 disabled:opacity-50"
               onClick={() => archive.mutate(editing.id, { onSuccess: backToList })}
             >
               Archive
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
+          <Button
+            variant="destructive-outline"
             disabled={remove.isPending}
-            className="rounded border border-red-300 px-4 py-2 text-red-700 disabled:opacity-50"
             onClick={() => {
               if (window.confirm('Delete this Authorization? Only for one entered by mistake.'))
                 remove.mutate(editing.id, { onSuccess: backToList });
             }}
           >
             Delete
-          </button>
+          </Button>
         </div>
       )}
       {error && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {error.message}
-        </p>
+        </Alert>
       )}
-      <Link to="/authorizations" className="block underline">
-        Authorizations
-      </Link>
-    </main>
+    </Page>
   );
 }

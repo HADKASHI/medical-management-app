@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import type { RestockInput } from './stockChanges';
-
-const fieldClass = 'block w-full rounded border border-gray-300 px-3 py-2';
+import { Button } from '@/components/ui/button';
+import { Input, NativeSelect } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 /**
  * Record a Restock in Units or in packs. Packs need the Stock Item's Pack
@@ -49,9 +50,9 @@ export function RestockForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      <fieldset className="flex gap-4">
+      <fieldset className="grid grid-cols-2 gap-2">
         <legend className="sr-only">Enter in</legend>
-        <label>
+        <label className="flex h-11 items-center gap-2 rounded-xl border border-input bg-card px-3 text-base has-checked:border-primary has-checked:bg-accent has-checked:text-accent-foreground has-disabled:opacity-50 [&_input]:size-4">
           <input
             type="radio"
             name="restock-in"
@@ -60,7 +61,7 @@ export function RestockForm({
           />{' '}
           Units
         </label>
-        <label>
+        <label className="flex h-11 items-center gap-2 rounded-xl border border-input bg-card px-3 text-base has-checked:border-primary has-checked:bg-accent has-checked:text-accent-foreground has-disabled:opacity-50 [&_input]:size-4">
           <input
             type="radio"
             name="restock-in"
@@ -72,12 +73,11 @@ export function RestockForm({
         </label>
       </fieldset>
       {!packsAllowed && (
-        <p className="text-sm text-gray-600">Set a Pack Size to restock in packs.</p>
+        <p className="text-sm text-muted-foreground">Set a Pack Size to restock in packs.</p>
       )}
-      <label className="block">
+      <Label>
         {usePacks ? 'Number of packs' : `Units (${unit})`}
-        <input
-          className={fieldClass}
+        <Input
           type="number"
           step="any"
           min="0"
@@ -85,31 +85,29 @@ export function RestockForm({
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
         />
-      </label>
+      </Label>
       {usePacks && amount !== '' && (
         <p>
           = {Number(amount) * packSize!} {unit}
         </p>
       )}
-      <label className="block">
+      <Label>
         Date
-        <input
-          className={fieldClass}
+        <Input
           type="date"
           required
           value={restockedOn}
           onChange={(e) => setRestockedOn(e.target.value)}
         />
-      </label>
-      <label className="block">
+      </Label>
+      <Label>
         Note
-        <input className={fieldClass} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
+        <Input value={note} onChange={(e) => setNote(e.target.value)} />
+      </Label>
       {authorizations.length > 0 && (
-        <label className="block">
+        <Label>
           Authorization
-          <select
-            className={fieldClass}
+          <NativeSelect
             value={authorizationId}
             onChange={(e) => setAuthorizationId(e.target.value)}
           >
@@ -119,16 +117,12 @@ export function RestockForm({
                 {a.label}
               </option>
             ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </Label>
       )}
-      <button
-        type="submit"
-        disabled={submitting}
-        className="rounded border border-gray-300 px-4 py-2 disabled:opacity-50"
-      >
+      <Button type="submit" className="w-full" disabled={submitting}>
         Restock
-      </button>
+      </Button>
     </form>
   );
 }
