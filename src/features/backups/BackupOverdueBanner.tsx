@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { formatAppDateTime } from '@/lib/time';
 import { useLastBackup } from './backups';
 
@@ -20,7 +21,8 @@ export function BackupOverdueBanner() {
   if (!isOverdue(last)) return null;
 
   return (
-    <div className="bg-red-100 px-4 py-2 text-center text-sm text-red-900">
+    <div className="flex items-center justify-center gap-2 bg-destructive-soft px-4 py-2 text-center text-sm font-medium text-destructive-soft-foreground">
+      <TriangleAlert className="size-4 shrink-0" aria-hidden />
       {last === null
         ? 'Backup overdue: there is no backup yet.'
         : `Backup overdue: the last backup was on ${formatAppDateTime(last)}.`}

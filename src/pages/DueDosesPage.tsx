@@ -1,3 +1,4 @@
+import { Check, CheckCheck, CircleCheck, Clock, Pill } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
@@ -8,9 +9,10 @@ import {
   type DueDose,
   type DoseStatus,
 } from '@/features/doses/dueDoses';
+import { EmptyState, Loading, Page } from '@/components/Page';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { formatInApp } from '@/lib/time';
-
-const buttonClass = 'rounded border border-gray-300 px-3 py-1 disabled:opacity-50';
 
 /** A Dose's due time on the owner's Israel wall clock: "Mon 5 Jan, 08:00". */
 function formatDueAt(dueAt: string | null): string {
@@ -53,65 +55,86 @@ export function DueDosesPage() {
   }
 
   return (
-    <main className="mx-auto max-w-xl space-y-4 p-4">
-      <h1 className="text-2xl font-semibold">Due Doses</h1>
-      {isPending && <p>Loading…</p>}
+    <Page
+      title="Due Doses"
+      eyebrow={formatInApp(new Date().toISOString(), 'EEEE d MMMM')}
+      subtitle={doses.length > 0 ? `${doses.length} pending` : undefined}
+    >
+      {isPending && <Loading />}
       {(error ?? mutationError) && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {(error ?? mutationError)?.message}
-        </p>
+        </Alert>
       )}
-      {!isPending && doses.length === 0 && <p>No Doses due.</p>}
+      {done && (
+        <Alert role="status" variant="success">
+          <CircleCheck aria-hidden />
+          {done}
+        </Alert>
+      )}
+      {!isPending && doses.length === 0 && (
+        <EmptyState icon={<Pill aria-hidden />}>No Doses due.</EmptyState>
+      )}
       {doses.length > 0 && (
         <>
-          <ul aria-label="Pending Doses" className="divide-y divide-gray-200">
-            {doses.map((dose) => {
+          <ul aria-label="Pending Doses" className="space-y-3">
+            {doses.map((dose, index) => {
               const { name, strength, unit } = dose.stock_item;
               const title = strength ? `${name} ${strength}` : name;
               return (
-                <li key={dose.id} aria-label={title} className="space-y-1 py-2">
-                  <p className="font-medium">{title}</p>
-                  <p className="text-sm text-gray-600">
-                    <span>
-                      {dose.amount} {unit}
-                    </span>{' '}
-                    · due {formatDueAt(dose.due_at)}
-                  </p>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      className={buttonClass}
+                <li
+                  key={dose.id}
+                  aria-label={title}
+                  className="animate-rise rounded-2xl bg-card p-4 shadow-sm ring-1 ring-card-ring"
+                  style={{ animationDelay: `${index * 60}ms` }}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-primary-from to-primary-to text-primary-foreground shadow-md shadow-primary/25">
+                      <Pill className="size-6" aria-hidden />
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <p className="truncate text-lg leading-tight font-semibold">{title}</p>
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                        <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">
+                          {dose.amount} {unit}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="size-3.5 shrink-0" aria-hidden />
+                          due {formatDueAt(dose.due_at)}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex gap-2">
+                    <Button
+                      className="flex-1"
                       disabled={busy}
                       onClick={() => change(dose, 'taken')}
                     >
+                      <Check aria-hidden />
                       Taken
-                    </button>
-                    <button
-                      type="button"
-                      className={buttonClass}
+                    </Button>
+                    <Button
+                      variant="outline"
                       disabled={busy}
                       onClick={() => change(dose, 'skipped')}
                     >
                       Skip
-                    </button>
+                    </Button>
                     {dose.due_at && (
-                      <button
-                        type="button"
-                        className={buttonClass}
-                        disabled={busy}
-                        onClick={() => snoozeDose(dose)}
-                      >
+                      <Button variant="outline" disabled={busy} onClick={() => snoozeDose(dose)}>
                         Snooze
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </li>
               );
             })}
           </ul>
-          <button
-            type="button"
-            className={buttonClass}
+          <Button
+            variant="soft"
+            size="lg"
+            className="w-full"
             disabled={busy}
             onClick={() => {
               setDone(null);
@@ -121,19 +144,16 @@ export function DueDosesPage() {
               );
             }}
           >
+            <CheckCheck aria-hidden />
             All taken
-          </button>
+          </Button>
         </>
       )}
-      {done && <p role="status">{done}</p>}
       {reminderId && (
-        <Link to="/due-doses" className="block underline">
-          All due Doses
-        </Link>
+        <Button asChild variant="ghost" className="w-full">
+          <Link to="/due-doses">All due Doses</Link>
+        </Button>
       )}
-      <Link to="/" className="block underline">
-        Home
-      </Link>
-    </main>
+    </Page>
   );
 }
