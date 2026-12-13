@@ -5,6 +5,8 @@
 
 export interface BrowserPushSubscription {
   endpoint: string;
+  /** The VAPID public key it was made with; missing or null when the browser can't tell. */
+  options?: { applicationServerKey: ArrayBuffer | null };
   toJSON(): { endpoint?: string; keys?: Record<string, string> };
   unsubscribe(): Promise<boolean>;
 }
@@ -45,6 +47,12 @@ function base64urlToBytes(value: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+function sameBytes(a: ArrayBuffer | null | undefined, b: Uint8Array): boolean {
+  if (!a || a.byteLength !== b.length) return false;
+  const bytes = new Uint8Array(a);
+  return bytes.every((byte, i) => byte === b[i]);
+}
+
 async function call(rpc: Rpc, fn: string, args?: Record<string, unknown>): Promise<void> {
   const { error } = await rpc(fn, args);
   if (error) throw new Error(error.message);
@@ -57,12 +65,19 @@ export async function enablePush(deps: PushDeps): Promise<EnableResult> {
   if (!pushManager) return 'unsupported';
   if ((await deps.requestPermission()) !== 'granted') return 'denied';
 
-  const subscription =
-    (await pushManager.getSubscription()) ??
-    (await pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: base64urlToBytes(deps.vapidPublicKey),
-    }));
+  const applicationServerKey = base64urlToBytes(deps.vapidPublicKey);
+  let subscription = await pushManager.getSubscription();
+  if (
+    subscription &&
+    !sameBytes(subscription.options?.applicationServerKey, applicationServerKey)
+  ) {
+    // Made with an old VAPID key (privacy-security.md#rotation-runbook): pushes
+    // signed with the current key would fail, so replace it.
+    await call(deps.rpc, 'remove_push_subscription', { endpoint: subscription.endpoint });
+    await subscription.unsubscribe();
+    subscription = null;
+  }
+  subscription ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
   const { endpoint, keys } = subscription.toJSON();
   if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error('Push subscription has no keys');
 

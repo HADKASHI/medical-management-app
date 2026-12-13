@@ -18,3 +18,7 @@ compatibility_date = "2026-11-01"
 [assets]
 directory = "./dist"
 not_found_handling = "single-page-application"
+
+# Needed by the PR preview deploy command (`npx wrangler preview`); empty is
+# enough and doesn't change the production `wrangler deploy`.
+[previews]

@@ -58,7 +58,7 @@ Rotate on any suspected leak, including a gitleaks or GitHub secret-scanning hit
 | `SEND_OUTBOX_TOKEN` (who may call `send-outbox`) | generate a new random string, set it as the Edge Function secret, update `app.sender_config.auth_header` in the SQL editor |
 | Supabase anon / publishable key | public by design; rotate only if abused, then update the frontend env and the Worker secret |
 | Resend API key | create a new key in Resend, update the Edge Function and Worker secrets, revoke the old one |
-| VAPID key pair | generate a new pair, update both secret and frontend env, delete all `push_subscriptions`; each device subscribes again on next open |
+| VAPID key pair | generate a new pair, update both secret and frontend env, delete all `push_subscriptions`; on each device tap Settings → Notifications → Enable notifications, which replaces the old-key subscription |
 | Supabase access token, Cloudflare API token | revoke and reissue, update GitHub Actions secrets |
 | Database password (`SUPABASE_DB_URL` in the backups repo) | reset the database password in Supabase, update the backups repo secret |
 | Owner password / TOTP | change the password, re-enroll TOTP, then "Sign out everywhere" |
