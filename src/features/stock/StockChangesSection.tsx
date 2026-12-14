@@ -5,8 +5,11 @@ import { authorizationTitle } from '@/features/authorizations/labels';
 import { RestockForm } from './RestockForm';
 import { useRecordRestock, useRecordStockCount } from './stockChanges';
 import type { StockItem } from './stockItems';
-
-const fieldClass = 'block w-full rounded border border-gray-300 px-3 py-2';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Section } from '@/components/Page';
 
 /** A Stock Item's quantity, and the two ways the owner changes it: Restock and Stock Count. */
 export function StockChangesSection({ item }: { item: StockItem }) {
@@ -35,17 +38,18 @@ export function StockChangesSection({ item }: { item: StockItem }) {
   }
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-xl font-semibold">Stock</h2>
+    <Section title="Stock">
       <p>
         In stock:{' '}
-        <span className={negative ? 'font-semibold text-red-700' : undefined}>
+        <span className={negative ? 'font-semibold text-destructive' : undefined}>
           {item.quantity} {item.unit}
         </span>
-        {negative && <span className="block text-sm text-red-700">Negative: do a Stock Count</span>}
+        {negative && (
+          <span className="block text-sm text-destructive">Negative: do a Stock Count</span>
+        )}
       </p>
 
-      <h3 className="text-lg font-semibold">Restock</h3>
+      <h3 className="border-t pt-4 font-semibold">Restock</h3>
       <RestockForm
         packSize={item.pack_size}
         unit={item.unit}
@@ -58,12 +62,11 @@ export function StockChangesSection({ item }: { item: StockItem }) {
         }}
       />
 
-      <h3 className="text-lg font-semibold">Stock Count</h3>
+      <h3 className="border-t pt-4 font-semibold">Stock Count</h3>
       <form onSubmit={handleCount} className="space-y-3">
-        <label className="block">
+        <Label>
           Counted ({item.unit})
-          <input
-            className={fieldClass}
+          <Input
             type="number"
             step="any"
             min="0"
@@ -71,22 +74,22 @@ export function StockChangesSection({ item }: { item: StockItem }) {
             value={counted}
             onChange={(e) => setCounted(e.target.value)}
           />
-        </label>
-        <button
-          type="submit"
-          disabled={count.isPending}
-          className="rounded border border-gray-300 px-4 py-2 disabled:opacity-50"
-        >
+        </Label>
+        <Button type="submit" className="w-full" disabled={count.isPending}>
           Save Stock Count
-        </button>
+        </Button>
       </form>
 
-      {done && <p role="status">{done}</p>}
-      {error && (
-        <p role="alert" className="text-red-700">
-          {error.message}
-        </p>
+      {done && (
+        <Alert role="status" variant="success">
+          {done}
+        </Alert>
       )}
-    </section>
+      {error && (
+        <Alert role="alert" variant="destructive">
+          {error.message}
+        </Alert>
+      )}
+    </Section>
   );
 }

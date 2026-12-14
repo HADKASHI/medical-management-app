@@ -1,3 +1,5 @@
+import { TriangleAlert } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { useDeliveryProblems, useDismissDeliveryProblems } from './pushQueries';
 
 /**
@@ -13,20 +15,22 @@ export function DeliveryProblemsBanner() {
   return (
     <div
       role="alert"
-      className="flex items-center justify-between gap-4 bg-red-100 px-4 py-2 text-sm text-red-900"
+      className="flex items-center gap-2 bg-destructive-soft py-1 pr-1 pl-4 text-sm font-medium text-destructive-soft-foreground"
     >
-      <span>
+      <TriangleAlert className="size-4 shrink-0" aria-hidden />
+      <span className="flex-1">
         Delivery problems: {problems.data} {problems.data === 1 ? 'message' : 'messages'} could not
         be sent.
       </span>
-      <button
-        type="button"
-        className="underline disabled:opacity-50"
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-destructive-soft-foreground underline"
         disabled={dismiss.isPending}
         onClick={() => dismiss.mutate()}
       >
         Dismiss
-      </button>
+      </Button>
     </div>
   );
 }

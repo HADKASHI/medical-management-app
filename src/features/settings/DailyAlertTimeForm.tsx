@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
-
-const fieldClass = 'block w-full rounded border border-gray-300 px-3 py-2';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 /**
  * The Daily Alert Time (Asia/Jerusalem wall clock): when the day's Alert
@@ -27,28 +29,18 @@ export function DailyAlertTimeForm({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-3">
-      <label className="block">
+      <Label>
         Daily Alert Time
-        <input
-          className={fieldClass}
-          type="time"
-          step="60"
-          value={time}
-          onChange={(e) => setTime(e.target.value)}
-        />
-      </label>
+        <Input type="time" step="60" value={time} onChange={(e) => setTime(e.target.value)} />
+      </Label>
       {error && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {error}
-        </p>
+        </Alert>
       )}
-      <button
-        type="submit"
-        disabled={submitting}
-        className="rounded border border-gray-300 px-4 py-2 disabled:opacity-50"
-      >
+      <Button type="submit" disabled={submitting}>
         Save Daily Alert Time
-      </button>
+      </Button>
     </form>
   );
 }

@@ -28,6 +28,6 @@ test('taking a Dose and logging a Restock move the Run-Out Date on the stock lis
   await expect(page.getByRole('status')).toHaveText('Restock saved.');
 
   // 3 pills cover the next three mornings; the fourth is the first uncovered.
-  await page.getByRole('link', { name: 'Stock', exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Stock', exact: true }).click();
   await expect(row.getByText(/^runs out in ~4 days/)).toBeVisible();
 });

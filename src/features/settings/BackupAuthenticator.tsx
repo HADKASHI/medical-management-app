@@ -4,8 +4,11 @@ import {
   useVerifiedFactorCount,
   useVerifyBackupEnrolment,
 } from './authenticators';
-
-const buttonClass = 'rounded border border-gray-300 px-4 py-2 disabled:opacity-50';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Loading, Section } from '@/components/Page';
 
 /**
  * The second, backup TOTP factor, saved offline. Sign-in accepts a code from
@@ -27,20 +30,15 @@ export function BackupAuthenticator() {
   }
 
   let body;
-  if (factors.isPending) body = <p>Loading…</p>;
+  if (factors.isPending) body = <Loading />;
   else if ((factors.data ?? 0) >= 2) body = <p>Main and backup authenticators are set up.</p>;
   else if (!enrolment)
     body = (
       <>
         <p>Add a backup authenticator and keep it offline, in case the main one is lost.</p>
-        <button
-          type="button"
-          disabled={start.isPending}
-          className={buttonClass}
-          onClick={() => start.mutate()}
-        >
+        <Button variant="outline" disabled={start.isPending} onClick={() => start.mutate()}>
           Add backup authenticator
-        </button>
+        </Button>
       </>
     );
   else
@@ -50,34 +48,38 @@ export function BackupAuthenticator() {
           Scan this code with the backup authenticator, or enter the key below, then type the code
           it shows.
         </p>
-        <img src={enrolment.qrCode} alt="Backup authenticator QR code" className="h-48 w-48" />
-        <p className="font-mono break-all">{enrolment.secret}</p>
-        <label className="block">
+        <img
+          src={enrolment.qrCode}
+          alt="Backup authenticator QR code"
+          className="h-48 w-48 rounded-xl bg-white p-2"
+        />
+        <p className="rounded-lg bg-muted px-3 py-2 font-mono text-sm break-all">
+          {enrolment.secret}
+        </p>
+        <Label>
           Authentication code
-          <input
+          <Input
             name="code"
             inputMode="numeric"
             autoComplete="one-time-code"
             pattern="[0-9]{6}"
             required
-            className="w-full rounded border border-gray-300 px-3 py-2"
           />
-        </label>
-        <button type="submit" disabled={verify.isPending} className={buttonClass}>
+        </Label>
+        <Button type="submit" className="w-full" disabled={verify.isPending}>
           Verify backup
-        </button>
+        </Button>
       </form>
     );
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Authenticators</h2>
+    <Section title="Authenticators">
       {body}
       {error && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {error.message}
-        </p>
+        </Alert>
       )}
-    </section>
+    </Section>
   );
 }

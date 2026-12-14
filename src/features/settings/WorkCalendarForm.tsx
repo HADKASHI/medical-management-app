@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
-
-const fieldClass = 'block w-full rounded border border-gray-300 px-3 py-2';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 // Same rule as the settings.work_calendar_email check constraint.
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -34,29 +36,24 @@ export function WorkCalendarForm({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-3">
-      <label className="block">
+      <Label>
         Work email address
-        <input
-          className={fieldClass}
+        <Input
           type="email"
           inputMode="email"
           autoComplete="off"
           value={address}
           onChange={(e) => setAddress(e.target.value)}
         />
-      </label>
+      </Label>
       {error && (
-        <p role="alert" className="text-red-700">
+        <Alert role="alert" variant="destructive">
           {error}
-        </p>
+        </Alert>
       )}
-      <button
-        type="submit"
-        disabled={submitting}
-        className="rounded border border-gray-300 px-4 py-2 disabled:opacity-50"
-      >
+      <Button type="submit" disabled={submitting}>
         Save work address
-      </button>
+      </Button>
     </form>
   );
 }
