@@ -22,6 +22,10 @@ _Avoid_: Measure, package
 The quantity at or below which a **Stock Item** is considered running out.
 _Avoid_: Minimum, reorder point
 
+**Run-Out Date**:
+The estimated first day a medication's stock can no longer fully cover its use: its next scheduled **Dose**, or for an **As Needed** medication its recent average use. Counted against zero, not the **Low-Stock Threshold**. Supplies have none.
+_Avoid_: Expiry, depletion date, days left (for the term itself)
+
 **Pack Size**:
 How many **Units** come in one pack of a **Stock Item**, used to enter **Restocks** in packs.
 _Avoid_: Box size

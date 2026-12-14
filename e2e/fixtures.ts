@@ -105,6 +105,37 @@ export async function withDatabase<T>(fn: (sql: postgres.Sql) => Promise<T>): Pr
   }
 }
 
+/**
+ * A medication with `quantity` pills (10 by default) and a daily Dose Time at the current minute
+ * (Asia/Jerusalem), saved a minute ago; then one app.tick() makes that Dose due.
+ */
+export async function makeDoseDueNow(
+  ownerEmail: string,
+  name: string,
+  quantity = 10,
+): Promise<void> {
+  await withDatabase(async (sql) => {
+    await sql`
+      with owner as (
+        select id from auth.users where email = ${ownerEmail}
+      ), item as (
+        insert into public.stock_items (owner_id, name, kind, unit, quantity)
+        select id, ${name}, 'medication', 'pill', ${quantity} from owner
+        returning id, owner_id
+      ), schedule as (
+        insert into public.dose_schedules (owner_id, stock_item_id, pattern, effective_from, created_at)
+        select owner_id, id, 'daily', (now() at time zone app.time_zone())::date, now() - interval '1 minute'
+        from item
+        returning id, owner_id
+      )
+      insert into public.dose_times (owner_id, dose_schedule_id, time_of_day, amount)
+      select owner_id, id, date_trunc('minute', now() at time zone app.time_zone())::time, 1
+      from schedule
+    `;
+    await sql`select app.tick()`;
+  });
+}
+
 export const test = base.extend<{ owner: Owner }>({
   // eslint-disable-next-line no-empty-pattern
   owner: async ({}, provide) => {

@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Database } from '@/lib/database.types';
 import { getSupabase } from '@/lib/supabase';
+import { todayInApp } from '@/lib/time';
+import type { ScheduleVersion } from '@/features/stock/runOutDate';
 
 export type DoseSchedulePattern = Database['public']['Enums']['dose_schedule_pattern'];
 
@@ -20,6 +22,32 @@ export type DoseScheduleInput = {
 };
 
 const scheduleKey = (stockItemId: string) => ['dose_schedule', stockItemId] as const;
+const scheduleVersionsKey = ['dose_schedule_versions'] as const;
+
+/**
+ * Every Dose Schedule version not yet ended (the current one and any future
+ * ones) with its Dose Times, grouped by Stock Item. Feeds the Run-Out Date.
+ */
+export function useDoseScheduleVersions() {
+  return useQuery({
+    queryKey: scheduleVersionsKey,
+    queryFn: async (): Promise<Map<string, ScheduleVersion[]>> => {
+      const { data, error } = await getSupabase()
+        .from('dose_schedules')
+        .select(
+          'stock_item_id, pattern, weekdays, interval_days, effective_from, effective_to, created_at, dose_times (time_of_day, amount)',
+        )
+        .or(`effective_to.is.null,effective_to.gt.${todayInApp()}`)
+        .order('effective_from');
+      if (error) throw error;
+      const byItem = new Map<string, ScheduleVersion[]>();
+      for (const { stock_item_id, ...version } of data) {
+        byItem.set(stock_item_id, [...(byItem.get(stock_item_id) ?? []), version]);
+      }
+      return byItem;
+    },
+  });
+}
 
 /** The current version of a Stock Item's Dose Schedule, or null if it has none. */
 export function useCurrentDoseSchedule(stockItemId: string) {
@@ -69,6 +97,9 @@ export function useSaveDoseSchedule() {
       if (error) throw error;
     },
     onSuccess: (_data, { stockItemId }) =>
-      queryClient.invalidateQueries({ queryKey: scheduleKey(stockItemId) }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: scheduleKey(stockItemId) }),
+        queryClient.invalidateQueries({ queryKey: scheduleVersionsKey }),
+      ]),
   });
 }
