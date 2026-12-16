@@ -2,13 +2,7 @@ import { useNavigate, useParams } from 'react-router';
 import { DoseScheduleSection } from '@/features/doses/DoseScheduleSection';
 import { StockChangesSection } from '@/features/stock/StockChangesSection';
 import { StockItemForm } from '@/features/stock/StockItemForm';
-import {
-  useArchiveStockItem,
-  useSaveStockItem,
-  useStockItems,
-  type StockItemEdit,
-  type StockItemInput,
-} from '@/features/stock/stockItems';
+import { useArchiveStockItem, useSaveStockItem, useStockItems } from '@/features/stock/stockItems';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { EmptyState, Loading, Page } from '@/components/Page';
@@ -34,11 +28,7 @@ export function StockItemPage() {
     );
   }
 
-  function handleSubmit(input: StockItemEdit | StockItemInput) {
-    const onSuccess = () => navigate('/stock');
-    if (item) save.mutate({ id: item.id, input }, { onSuccess });
-    else save.mutate({ input: input as StockItemInput }, { onSuccess });
-  }
+  const onSuccess = () => navigate('/stock');
 
   return (
     <Page
@@ -47,7 +37,18 @@ export function StockItemPage() {
     >
       {item?.archived_at && <Badge variant="secondary">Archived</Badge>}
       <Card className="animate-rise p-4">
-        <StockItemForm initial={item} submitting={save.isPending} onSubmit={handleSubmit} />
+        {item ? (
+          <StockItemForm
+            initial={item}
+            submitting={save.isPending}
+            onSubmit={(edit) => save.mutate({ id: item.id, input: edit }, { onSuccess })}
+          />
+        ) : (
+          <StockItemForm
+            submitting={save.isPending}
+            onSubmit={(input) => save.mutate({ input }, { onSuccess })}
+          />
+        )}
       </Card>
       {item && !item.archived_at && (
         <Button

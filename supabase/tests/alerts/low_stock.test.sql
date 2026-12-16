@@ -5,9 +5,8 @@ select plan(11);
 
 select tests.as_owner();
 select tests.at('2026-03-10 09:00+02');
-select set_config('test.item', tests.make_stock_item(name => 'Medication A', quantity => 5)::text, true);
-update public.stock_items set low_stock_threshold = 5
-where id = current_setting('test.item')::uuid;
+select set_config('test.item',
+  tests.make_stock_item(name => 'Medication A', quantity => 5, low_stock_threshold => 5)::text, true);
 
 select results_eq(
   $$ select kind, stock_item_id, message, needs_stock_count from public.alerts $$,
@@ -23,8 +22,9 @@ select is_empty(
   'a Restock above the threshold clears it'
 );
 
-update public.stock_items set low_stock_threshold = 10
-where id = current_setting('test.item')::uuid;
+select public.update_stock_item(
+  stock_item_id => current_setting('test.item')::uuid,
+  name => 'Medication A', kind => 'medication', unit => 'pill', low_stock_threshold => 10);
 
 select results_eq(
   $$ select stock_item_id, message from public.alerts $$,
@@ -57,11 +57,11 @@ select is_empty(
 );
 
 -- the Unit is pluralised for any quantity but 1, except ml (or a Unit already ending in s)
-insert into public.stock_items (name, kind, unit, quantity, low_stock_threshold) values
-  ('Medication D', 'medication', 'pill', 1, 5),
-  ('Medication E', 'medication', 'pill', 4, 5),
-  ('Medication F', 'medication', 'ml', 0.5, 5),
-  ('Supply G', 'supply', 'pieces', 3, 5);
+select tests.make_stock_item(name => 'Medication D', quantity => 1, low_stock_threshold => 5);
+select tests.make_stock_item(name => 'Medication E', quantity => 4, low_stock_threshold => 5);
+select tests.make_stock_item(name => 'Medication F', unit => 'ml', quantity => 0.5, low_stock_threshold => 5);
+select tests.make_stock_item(name => 'Supply G', kind => 'supply', unit => 'pieces', quantity => 3,
+                             low_stock_threshold => 5);
 
 select results_eq(
   $$ select message from public.alerts order by message $$,

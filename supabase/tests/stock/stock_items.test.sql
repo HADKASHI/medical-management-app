@@ -1,4 +1,6 @@
--- Stock Items: create, edit, archive, owner-only.
+-- Stock Items: create, edit, archive, owner-only. Creating and editing go
+-- through create_stock_item() / update_stock_item(); their Dose Schedule rules
+-- are in create_stock_item.test.sql and update_stock_item.test.sql.
 begin;
 select plan(12);
 
@@ -6,36 +8,39 @@ select plan(12);
 select tests.as_owner();
 
 select lives_ok(
-  $$ insert into public.stock_items (name, kind, strength, unit, quantity, low_stock_threshold, pack_size)
-     values ('Medication A', 'medication', '50 mg', 'pill', 30, 10, 30) $$,
+  $$ select public.create_stock_item(
+       name => 'Medication A', kind => 'medication', strength => '50 mg', unit => 'pill',
+       quantity => 30, low_stock_threshold => 10, pack_size => 30, pattern => 'as_needed') $$,
   'the owner can create a Stock Item'
 );
 
+select set_config('test.medication_id', (select id::text from public.stock_items), true);
+
 select results_eq(
-  $$ update public.stock_items set name = 'Medication B', low_stock_threshold = 5
-     returning name, low_stock_threshold $$,
+  $$ select name, low_stock_threshold from public.update_stock_item(
+       stock_item_id => current_setting('test.medication_id')::uuid,
+       name => 'Medication B', kind => 'medication', strength => '50 mg', unit => 'pill',
+       low_stock_threshold => 5, pack_size => 30) $$,
   $$ values ('Medication B'::text, 5::numeric) $$,
   'the owner can edit a Stock Item'
 );
 
 select tests.as_stranger();
 
-select is_empty(
-  $$ update public.stock_items set name = 'Medication C' returning id $$,
+select throws_ok(
+  $$ select public.update_stock_item(
+       stock_item_id => current_setting('test.medication_id')::uuid,
+       name => 'Medication C', kind => 'medication', unit => 'pill') $$,
+  'P0002',
+  'Stock Item not found',
   'a stranger cannot edit the owner''s Stock Item'
 );
 
-select throws_ok(
-  $$ insert into public.stock_items (owner_id, name, kind, unit, quantity, low_stock_threshold)
-     values ('00000000-0000-4000-8000-00000000000a', 'Supply A', 'supply', 'strip', 50, 10) $$,
-  '42501',
-  null,
-  'a stranger cannot create a Stock Item for the owner'
+select results_eq(
+  $$ select owner_id from public.create_stock_item(name => 'Supply S', kind => 'supply', unit => 'strip') $$,
+  $$ values ('00000000-0000-4000-8000-00000000000b'::uuid) $$,
+  'a Stock Item is always created for the signed-in user, never for the owner'
 );
-
-select tests.as_owner();
-select set_config('test.medication_id', (select id::text from public.stock_items), true);
-select tests.as_stranger();
 
 select throws_ok(
   $$ select public.archive_stock_item(current_setting('test.medication_id')::uuid) $$,
@@ -48,21 +53,24 @@ select throws_ok(
 select tests.as_owner();
 
 select throws_ok(
-  $$ insert into public.stock_items (name, kind, strength, unit, quantity, low_stock_threshold)
-     values ('Supply A', 'supply', '50 mg', 'strip', 50, 10) $$,
+  $$ select public.create_stock_item(
+       name => 'Supply A', kind => 'supply', strength => '50 mg', unit => 'strip',
+       quantity => 50, low_stock_threshold => 10) $$,
   '23514',
   null,
   'strength is rejected on a supply'
 );
 
 select lives_ok(
-  $$ insert into public.stock_items (name, kind, unit, quantity, low_stock_threshold)
-     values ('Supply A', 'supply', 'strip', 50, 10) $$,
+  $$ select public.create_stock_item(
+       name => 'Supply A', kind => 'supply', unit => 'strip', quantity => 50, low_stock_threshold => 10) $$,
   'a supply without strength is accepted'
 );
 
 select throws_ok(
-  $$ update public.stock_items set strength = '5 mg' where name = 'Supply A' $$,
+  $$ select public.update_stock_item(
+       stock_item_id => (select id from public.stock_items where name = 'Supply A'),
+       name => 'Supply A', kind => 'supply', strength => '5 mg', unit => 'strip') $$,
   '23514',
   null,
   'strength cannot be added to an existing supply'
@@ -95,8 +103,9 @@ select results_eq(
 
 -- quantity may be negative
 select results_eq(
-  $$ insert into public.stock_items (name, kind, unit, quantity)
-     values ('Medication N', 'medication', 'pill', -2.5) returning quantity $$,
+  $$ select quantity from public.create_stock_item(
+       name => 'Medication N', kind => 'medication', unit => 'pill', quantity => -2.5,
+       pattern => 'as_needed') $$,
   $$ values (-2.5::numeric) $$,
   'quantity may be negative'
 );

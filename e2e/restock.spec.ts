@@ -14,6 +14,8 @@ test('a Restock in packs raises the shown stock and clears a Low Stock Alert', a
   await page.getByLabel('Quantity').fill('4');
   await page.getByLabel('Low-Stock Threshold').fill('10');
   await page.getByLabel('Pack Size').fill('30');
+  // As Needed, so no Dose falls due and changes the stock mid-test.
+  await page.getByLabel('Pattern').selectOption('as_needed');
   await page.getByRole('button', { name: 'Save' }).click();
 
   const row = page.getByRole('listitem', { name });

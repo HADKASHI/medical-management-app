@@ -34,8 +34,9 @@ select throws_ok(
 
 -- a Restock entered as 2 packs of 30 adds 60 units
 select tests.set_quantity(current_setting('test.item')::uuid, 4);
-update public.stock_items set pack_size = 30
-where id = current_setting('test.item')::uuid;
+select public.update_stock_item(
+  stock_item_id => current_setting('test.item')::uuid,
+  name => 'Medication A', kind => 'medication', unit => 'pill', pack_size => 30);
 
 select results_eq(
   $$ select quantity from public.record_restock(

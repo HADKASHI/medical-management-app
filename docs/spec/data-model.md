@@ -36,6 +36,8 @@ erDiagram
 
 `quantity` is stored and updated in the same transaction as the event that changes it (a taken Dose, a Restock, or a Stock Count). History comes from those events, not from replaying them.
 
+A Stock Item is created with `create_stock_item()` and edited with `update_stock_item()` ([#59](https://github.com/HADKASHI/medical-management-app/issues/59)). A medication is created **together with its first Dose Schedule version** (As Needed counts), and a supply changed to a medication needs one in the same way. Both are saved in one transaction through `save_dose_schedule()`, so an invalid schedule saves neither. A supply never takes a schedule: when a medication becomes a supply, its Dose Schedule versions end today (a future one included) and its pending Doses are skipped, as when it is Archived. Any other schedule change goes through `save_dose_schedule()` on its own. Medications created before this rule may still have no schedule and show **Not scheduled**.
+
 ### `restocks`
 | column | type | notes |
 |---|---|---|
@@ -173,7 +175,7 @@ One row per owner, created on the first save; a missing row means the defaults.
 
 ## Write paths
 
-Events are written only through their database functions, never as direct table writes from the client: `doses`, `restocks`, `stock_counts`, `dose_schedules` and `dose_times` take no direct inserts, updates or deletes, and neither do `stock_items.quantity` (set directly only when the Stock Item is created) and `archived_at`, `authorizations.archived_at`, and `appointments.cancelled_at`, `invite_sequence` and `on_work_calendar` (the last two are set only by the invite triggers). Each of those functions checks that the caller is the row's owner with a TOTP-verified (aal2) session. Every reference between owned rows is a composite `(owner_id, id)` key, so a row can only point at the same owner's row.
+Events are written only through their database functions, never as direct table writes from the client: `doses`, `restocks`, `stock_counts`, `dose_schedules`, `dose_times` and `stock_items` take no direct inserts, updates or deletes (`stock_items.quantity` is set only by `create_stock_item()` and the events that change it). Nor does the client write `authorizations.archived_at`, or `appointments.cancelled_at`, `invite_sequence` and `on_work_calendar` (the last two are set only by the invite triggers). Each of those functions checks that the caller is the row's owner with a TOTP-verified (aal2) session. Every reference between owned rows is a composite `(owner_id, id)` key, so a row can only point at the same owner's row.
 
 ## History and reports
 

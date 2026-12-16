@@ -1,5 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import type { StockItemEdit, StockItemInput, StockItemKind } from './stockItems';
+import type { StockItemEdit, StockItemInput, StockItemKind, StockItemValues } from './stockItems';
+import { DoseScheduleFields } from '@/features/doses/DoseScheduleFields';
+import {
+  emptyScheduleDraft,
+  scheduleInputFrom,
+  type DoseScheduleDraft,
+} from '@/features/doses/scheduleDraft';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,17 +15,20 @@ import { Label } from '@/components/ui/label';
  * hidden (and submitted as null) for a supply; the database rejects it too.
  * Quantity is set only at creation: afterwards it changes through a taken
  * Dose, a Restock or a Stock Count, so the drift gets recorded.
+ *
+ * A new medication comes with its first Dose Schedule, and so does a supply
+ * changed to a medication; the browser's own validation stops Save at
+ * whatever the schedule still needs. Any other schedule change is made in the medication's Dose
+ * Schedule section.
  */
-export function StockItemForm({
-  initial,
-  submitting = false,
-  onSubmit,
-}: {
-  initial?: StockItemInput;
-  submitting?: boolean;
-  /** Called without `quantity` when editing (`initial` given). */
-  onSubmit: (input: StockItemEdit | StockItemInput) => void;
-}) {
+export function StockItemForm(
+  props: { submitting?: boolean } & (
+    | { initial?: undefined; onSubmit: (input: StockItemInput) => void }
+    /** Editing: called without `quantity`. */
+    | { initial: StockItemValues; onSubmit: (edit: StockItemEdit) => void }
+  ),
+) {
+  const { initial, submitting = false } = props;
   const [name, setName] = useState(initial?.name ?? '');
   const [kind, setKind] = useState<StockItemKind>(initial?.kind ?? 'medication');
   const [strength, setStrength] = useState(initial?.strength ?? '');
@@ -29,18 +38,31 @@ export function StockItemForm({
   const [packSize, setPackSize] = useState(
     initial?.pack_size == null ? '' : String(initial.pack_size),
   );
+  // Kept while Kind is switched away, so switching back restores it.
+  const [scheduleDraft, setScheduleDraft] = useState<DoseScheduleDraft>(emptyScheduleDraft);
+  // The Kind the item had when the form opened: a refetch of `initial` after
+  // saving (or in the background) must not change what the form asks for.
+  const [startKind] = useState(initial?.kind);
+  const asksSchedule = kind === 'medication' && startKind !== 'medication';
+  const schedule = asksSchedule ? scheduleInputFrom(scheduleDraft) : null;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    const edit: StockItemEdit = {
+    if (asksSchedule && !schedule) return;
+    const fields = {
       name: name.trim(),
-      kind,
       strength: kind === 'medication' && strength.trim() ? strength.trim() : null,
       unit: unit.trim(),
       low_stock_threshold: Number(threshold),
       pack_size: packSize.trim() ? Number(packSize) : null,
     };
-    onSubmit(initial ? edit : { ...edit, quantity: Number(quantity) });
+    if (props.initial) {
+      props.onSubmit(schedule ? { ...fields, kind: 'medication', schedule } : { ...fields, kind });
+    } else if (kind === 'supply') {
+      props.onSubmit({ ...fields, quantity: Number(quantity), kind: 'supply' });
+    } else if (schedule) {
+      props.onSubmit({ ...fields, quantity: Number(quantity), kind: 'medication', schedule });
+    }
   }
 
   return (
@@ -112,6 +134,12 @@ export function StockItemForm({
           onChange={(e) => setPackSize(e.target.value)}
         />
       </Label>
+      {asksSchedule && (
+        <fieldset className="space-y-3">
+          <legend className="mb-1.5 font-medium">Dose Schedule</legend>
+          <DoseScheduleFields value={scheduleDraft} onChange={setScheduleDraft} />
+        </fieldset>
+      )}
       <Button type="submit" className="w-full" disabled={submitting}>
         Save
       </Button>

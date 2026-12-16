@@ -72,19 +72,29 @@ $$;
 -- Builders: insert a valid row as the current role, taking only what the test
 -- cares about, and return its id. plpgsql so they bind late to the schema.
 
+-- A Stock Item for the signed-in user, inserted behind create_stock_item() (the
+-- client can't insert it directly), so a medication made here has no Dose
+-- Schedule until tests.make_schedule() gives it one.
 create or replace function tests.make_stock_item(
   name text default 'Medication A',
   kind public.stock_item_kind default 'medication',
-  quantity numeric default 30
+  quantity numeric default 30,
+  low_stock_threshold numeric default 0,
+  pack_size numeric default null,
+  unit text default 'pill'
 )
 returns uuid
 language plpgsql
+security definer
 as $$
 declare
   new_id uuid;
 begin
-  insert into public.stock_items (name, kind, unit, quantity, low_stock_threshold)
-  values (make_stock_item.name, make_stock_item.kind, 'pill', make_stock_item.quantity, 0)
+  insert into public.stock_items (owner_id, name, kind, unit, quantity, low_stock_threshold, pack_size)
+  values (
+    auth.uid(), make_stock_item.name, make_stock_item.kind, make_stock_item.unit,
+    make_stock_item.quantity, make_stock_item.low_stock_threshold, make_stock_item.pack_size
+  )
   returning id into new_id;
   return new_id;
 end;
