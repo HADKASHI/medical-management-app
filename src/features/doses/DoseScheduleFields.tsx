@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react';
 import type { DoseSchedulePattern } from './doseSchedules';
-import type { DoseScheduleDraft, TimeRow } from './scheduleDraft';
+import { scheduleProblem, type DoseScheduleDraft, type TimeRow } from './scheduleDraft';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,6 +19,16 @@ export function DoseScheduleFields({
   onChange: (draft: DoseScheduleDraft) => void;
 }) {
   const { pattern, times, weekdays, intervalDays, effectiveFrom } = value;
+  const firstWeekday = useRef<HTMLInputElement>(null);
+  const addTime = useRef<HTMLButtonElement>(null);
+  const weekdayProblem = pattern === 'weekdays' ? scheduleProblem(value) : null;
+
+  // The browser can't tell that one of the weekdays must be ticked, so the
+  // first box carries the problem: Save then stops there, focuses it and
+  // reads the reason, as it does for the required Pattern.
+  useEffect(() => {
+    firstWeekday.current?.setCustomValidity(weekdayProblem ?? '');
+  }, [weekdayProblem]);
 
   function update(change: Partial<DoseScheduleDraft>) {
     onChange({ ...value, ...change });
@@ -68,6 +79,7 @@ export function DoseScheduleFields({
               className="flex h-11 items-center gap-2 rounded-xl border border-input bg-card px-3 text-base has-checked:border-primary has-checked:bg-accent has-checked:text-accent-foreground has-disabled:opacity-50 [&_input]:size-4"
             >
               <input
+                ref={day === 0 ? firstWeekday : undefined}
                 type="checkbox"
                 checked={weekdays.includes(day)}
                 onChange={() => toggleWeekday(day)}
@@ -118,7 +130,12 @@ export function DoseScheduleFields({
               {times.length > 1 && (
                 <Button
                   variant="outline"
-                  onClick={() => update({ times: times.filter((_, i) => i !== index) })}
+                  aria-label={`Remove ${row.time_of_day || `time ${index + 1}`}`}
+                  onClick={() => {
+                    update({ times: times.filter((_, i) => i !== index) });
+                    // The pressed button goes away with its row; keep focus in the form.
+                    addTime.current?.focus();
+                  }}
                 >
                   Remove
                 </Button>
@@ -126,6 +143,7 @@ export function DoseScheduleFields({
             </div>
           ))}
           <Button
+            ref={addTime}
             variant="outline"
             onClick={() => update({ times: [...times, { time_of_day: '', amount: '1' }] })}
           >

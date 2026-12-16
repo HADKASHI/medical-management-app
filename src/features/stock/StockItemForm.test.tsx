@@ -118,10 +118,15 @@ describe('Stock Item form', () => {
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '08:00' } });
     fireEvent.click(saveButton());
 
+    // The browser's own validation stops it at the first weekday, with the reason.
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toHaveTextContent('Pick at least one weekday.');
+    expect(screen.getByLabelText('Sun')).toBeInvalid();
+    expect((screen.getByLabelText('Sun') as HTMLInputElement).validationMessage).toBe(
+      'Pick at least one weekday.',
+    );
 
     fireEvent.click(screen.getByLabelText('Mon'));
+    expect(screen.getByLabelText('Sun')).toBeValid();
     fireEvent.click(saveButton());
 
     expect(onSubmit).toHaveBeenCalledWith(
@@ -178,6 +183,15 @@ describe('Stock Item form', () => {
         schedule: expect.objectContaining({ times: [{ time_of_day: '20:00', amount: 2 }] }),
       }),
     );
+  });
+
+  it('keeps asking for the Dose Schedule while the edited supply reloads as a medication', () => {
+    const { rerender } = render(<StockItemForm initial={supplyA} onSubmit={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'medication' } });
+    rerender(<StockItemForm initial={{ ...supplyA, kind: 'medication' }} onSubmit={vi.fn()} />);
+
+    expect(screen.getByLabelText('Pattern')).toBeInTheDocument();
   });
 
   it('asks no Dose Schedule when editing a medication', () => {

@@ -4,10 +4,8 @@ import { DoseScheduleFields } from '@/features/doses/DoseScheduleFields';
 import {
   emptyScheduleDraft,
   scheduleInputFrom,
-  scheduleProblem,
   type DoseScheduleDraft,
 } from '@/features/doses/scheduleDraft';
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,8 +17,8 @@ import { Label } from '@/components/ui/label';
  * Dose, a Restock or a Stock Count, so the drift gets recorded.
  *
  * A new medication comes with its first Dose Schedule, and so does a supply
- * changed to a medication; Save says what the schedule still needs instead of
- * submitting. Any other schedule change is made in the medication's Dose
+ * changed to a medication; the browser's own validation stops Save at
+ * whatever the schedule still needs. Any other schedule change is made in the medication's Dose
  * Schedule section.
  */
 export function StockItemForm(
@@ -42,15 +40,14 @@ export function StockItemForm(
   );
   // Kept while Kind is switched away, so switching back restores it.
   const [scheduleDraft, setScheduleDraft] = useState<DoseScheduleDraft>(emptyScheduleDraft);
-  const asksSchedule = kind === 'medication' && (!initial || initial.kind === 'supply');
+  // The Kind the item had when the form opened: a refetch of `initial` after
+  // saving (or in the background) must not change what the form asks for.
+  const [startKind] = useState(initial?.kind);
+  const asksSchedule = kind === 'medication' && startKind !== 'medication';
   const schedule = asksSchedule ? scheduleInputFrom(scheduleDraft) : null;
-  // Shown once Save is tried, and gone as soon as the schedule is fixed.
-  const [triedSave, setTriedSave] = useState(false);
-  const problem = asksSchedule && triedSave ? scheduleProblem(scheduleDraft) : null;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setTriedSave(true);
     if (asksSchedule && !schedule) return;
     const fields = {
       name: name.trim(),
@@ -142,11 +139,6 @@ export function StockItemForm(
           <legend className="mb-1.5 font-medium">Dose Schedule</legend>
           <DoseScheduleFields value={scheduleDraft} onChange={setScheduleDraft} />
         </fieldset>
-      )}
-      {problem && (
-        <Alert role="alert" variant="destructive">
-          {problem}
-        </Alert>
       )}
       <Button type="submit" className="w-full" disabled={submitting}>
         Save

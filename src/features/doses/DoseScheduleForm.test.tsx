@@ -125,6 +125,20 @@ describe('Dose Schedule form', () => {
     save();
 
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toHaveTextContent('Pick at least one weekday.');
+    expect((screen.getByLabelText('Sun') as HTMLInputElement).validationMessage).toBe(
+      'Pick at least one weekday.',
+    );
+  });
+
+  it('names each Remove button after its time, and keeps focus in the form after removing', () => {
+    render(<DoseScheduleForm onSubmit={vi.fn()} />);
+
+    setTime(0, '08:00', '1');
+    fireEvent.click(screen.getByRole('button', { name: 'Add time' }));
+    setTime(1, '20:00', '2');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove 20:00' }));
+
+    expect(screen.queryByRole('button', { name: 'Remove 20:00' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add time' })).toHaveFocus();
   });
 });
