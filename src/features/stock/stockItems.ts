@@ -1,19 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Database } from '@/lib/database.types';
 import { getSupabase } from '@/lib/supabase';
+import type { DoseScheduleInput } from '@/features/doses/doseSchedules';
 
 export type StockItem = Database['public']['Tables']['stock_items']['Row'];
 export type StockItemKind = Database['public']['Enums']['stock_item_kind'];
 
-/** The fields the owner enters when creating a Stock Item. */
+/**
+ * The fields the owner enters when creating a Stock Item. A medication comes
+ * with its first Dose Schedule; a supply has none.
+ */
 export type StockItemInput = Pick<
   StockItem,
   'name' | 'kind' | 'strength' | 'unit' | 'quantity' | 'low_stock_threshold' | 'pack_size'
->;
+> & { schedule?: DoseScheduleInput };
 
 /**
  * The fields the owner edits later. Quantity is not among them: it changes
- * only through a taken Dose, a Restock or a Stock Count.
+ * only through a taken Dose, a Restock or a Stock Count. A schedule comes
+ * with an edit only when a supply becomes a medication.
  */
 export type StockItemEdit = Omit<StockItemInput, 'quantity'>;
 
@@ -31,20 +36,54 @@ export function useStockItems() {
   });
 }
 
-/** Creates a Stock Item, or edits the one with `id`. */
+/** The RPC arguments for a Stock Item's fields and, if given, its Dose Schedule. */
+function stockItemArgs({ schedule, ...fields }: StockItemEdit) {
+  return {
+    name: fields.name,
+    kind: fields.kind,
+    unit: fields.unit,
+    strength: fields.strength ?? undefined,
+    low_stock_threshold: fields.low_stock_threshold,
+    pack_size: fields.pack_size ?? undefined,
+    ...(schedule && {
+      pattern: schedule.pattern,
+      times: schedule.times,
+      weekdays: schedule.weekdays ?? undefined,
+      interval_days: schedule.interval_days ?? undefined,
+      effective_from: schedule.effective_from ?? undefined,
+    }),
+  };
+}
+
+/**
+ * Creates a Stock Item, or edits the one with `id`. A medication's first Dose
+ * Schedule is saved in the same call, so neither is saved without the other.
+ */
 export function useSaveStockItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (
       save: { id: string; input: StockItemEdit } | { id?: undefined; input: StockItemInput },
     ) => {
-      const table = getSupabase().from('stock_items');
-      const { error } = save.id
-        ? await table.update(save.input).eq('id', save.id)
-        : await table.insert(save.input);
+      const supabase = getSupabase();
+      const { error } =
+        save.id === undefined
+          ? await supabase.rpc('create_stock_item', {
+              ...stockItemArgs(save.input),
+              quantity: save.input.quantity,
+            })
+          : await supabase.rpc('update_stock_item', {
+              stock_item_id: save.id,
+              ...stockItemArgs(save.input),
+            });
       if (error) throw error;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: stockItemsKey }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: stockItemsKey }),
+        queryClient.invalidateQueries({ queryKey: ['dose_schedule'] }),
+        queryClient.invalidateQueries({ queryKey: ['dose_schedule_versions'] }),
+      ]),
   });
 }
 

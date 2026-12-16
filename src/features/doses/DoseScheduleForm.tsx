@@ -1,10 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import {
-  DoseScheduleFields,
-  scheduleDraftFrom,
-  scheduleInputFrom,
-  type DoseScheduleDraft,
-} from './DoseScheduleFields';
+import { DoseScheduleFields } from './DoseScheduleFields';
+import { scheduleDraftFrom, scheduleInputFrom, type DoseScheduleDraft } from './scheduleDraft';
 import type { DoseScheduleInput } from './doseSchedules';
 import { Button } from '@/components/ui/button';
 

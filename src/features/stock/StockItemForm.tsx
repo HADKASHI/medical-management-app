@@ -1,5 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import type { StockItemEdit, StockItemInput, StockItemKind } from './stockItems';
+import { DoseScheduleFields } from '@/features/doses/DoseScheduleFields';
+import {
+  emptyScheduleDraft,
+  scheduleInputFrom,
+  type DoseScheduleDraft,
+} from '@/features/doses/scheduleDraft';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,13 +15,17 @@ import { Label } from '@/components/ui/label';
  * hidden (and submitted as null) for a supply; the database rejects it too.
  * Quantity is set only at creation: afterwards it changes through a taken
  * Dose, a Restock or a Stock Count, so the drift gets recorded.
+ *
+ * A new medication comes with its first Dose Schedule, and so does a supply
+ * changed to a medication; Save waits until a pattern is picked. Any other
+ * schedule change is made in the medication's Dose Schedule section.
  */
 export function StockItemForm({
   initial,
   submitting = false,
   onSubmit,
 }: {
-  initial?: StockItemInput;
+  initial?: Omit<StockItemInput, 'schedule'>;
   submitting?: boolean;
   /** Called without `quantity` when editing (`initial` given). */
   onSubmit: (input: StockItemEdit | StockItemInput) => void;
@@ -29,6 +39,10 @@ export function StockItemForm({
   const [packSize, setPackSize] = useState(
     initial?.pack_size == null ? '' : String(initial.pack_size),
   );
+  // Kept while Kind is switched away, so switching back restores it.
+  const [scheduleDraft, setScheduleDraft] = useState<DoseScheduleDraft>(emptyScheduleDraft);
+  const asksSchedule = kind === 'medication' && (!initial || initial.kind === 'supply');
+  const schedule = asksSchedule ? scheduleInputFrom(scheduleDraft) : null;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -39,6 +53,7 @@ export function StockItemForm({
       unit: unit.trim(),
       low_stock_threshold: Number(threshold),
       pack_size: packSize.trim() ? Number(packSize) : null,
+      ...(schedule && { schedule }),
     };
     onSubmit(initial ? edit : { ...edit, quantity: Number(quantity) });
   }
@@ -112,7 +127,13 @@ export function StockItemForm({
           onChange={(e) => setPackSize(e.target.value)}
         />
       </Label>
-      <Button type="submit" className="w-full" disabled={submitting}>
+      {asksSchedule && (
+        <fieldset className="space-y-3">
+          <legend className="mb-1.5 font-medium">Dose Schedule</legend>
+          <DoseScheduleFields value={scheduleDraft} onChange={setScheduleDraft} />
+        </fieldset>
+      )}
+      <Button type="submit" className="w-full" disabled={submitting || (asksSchedule && !schedule)}>
         Save
       </Button>
     </form>

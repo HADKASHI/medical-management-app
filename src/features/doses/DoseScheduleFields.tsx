@@ -1,54 +1,10 @@
-import type { DoseScheduleInput, DoseSchedulePattern } from './doseSchedules';
+import type { DoseSchedulePattern } from './doseSchedules';
+import type { DoseScheduleDraft, TimeRow } from './scheduleDraft';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-type TimeRow = { time_of_day: string; amount: string };
-
-/** A Dose Schedule as typed so far; `pattern` is '' until one is picked. */
-export type DoseScheduleDraft = {
-  pattern: DoseSchedulePattern | '';
-  times: TimeRow[];
-  weekdays: number[];
-  intervalDays: string;
-  effectiveFrom: string;
-};
-
-/** A blank draft: no pattern picked and no Dose Times yet. */
-export function emptyScheduleDraft(): DoseScheduleDraft {
-  return { pattern: '', times: [], weekdays: [], intervalDays: '2', effectiveFrom: '' };
-}
-
-/** A draft from a saved schedule, or daily at 08:00 × 1 when there is none. */
-export function scheduleDraftFrom(initial?: DoseScheduleInput | null): DoseScheduleDraft {
-  return {
-    pattern: initial?.pattern ?? 'daily',
-    times: initial?.times.length
-      ? initial.times.map((t) => ({ time_of_day: t.time_of_day, amount: String(t.amount) }))
-      : [{ time_of_day: '08:00', amount: '1' }],
-    weekdays: initial?.weekdays ?? [],
-    intervalDays: String(initial?.interval_days ?? 2),
-    effectiveFrom: initial?.effective_from ?? '',
-  };
-}
-
-/** The schedule to save, with only the chosen pattern's fields; null until a pattern is picked. */
-export function scheduleInputFrom(draft: DoseScheduleDraft): DoseScheduleInput | null {
-  const { pattern } = draft;
-  if (pattern === '') return null;
-  return {
-    pattern,
-    times:
-      pattern === 'as_needed'
-        ? []
-        : draft.times.map((t) => ({ time_of_day: t.time_of_day, amount: Number(t.amount) })),
-    weekdays: pattern === 'weekdays' ? [...draft.weekdays].sort((a, b) => a - b) : null,
-    interval_days: pattern === 'every_n_days' ? Number(draft.intervalDays) : null,
-    effective_from: draft.effectiveFrom || null,
-  };
-}
 
 /**
  * The fields of a Dose Schedule, without a form or Save of their own, so they
