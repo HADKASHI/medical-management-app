@@ -29,8 +29,8 @@ language plpgsql as $$
 declare
   new_id uuid;
 begin
-  new_id := tests.make_stock_item(name => make_item.name, quantity => make_item.quantity);
-  update public.stock_items set low_stock_threshold = 5 where id = new_id;
+  new_id := tests.make_stock_item(name => make_item.name, quantity => make_item.quantity,
+                                  low_stock_threshold => 5);
   return new_id;
 end;
 $$;

@@ -84,10 +84,10 @@ select throws_ok(
   $$ insert into public.stock_items (name, kind, unit, archived_at)
      values ('Supply A', 'supply', 'strip', app.now()) $$,
   '42501', null, 'the owner cannot create an already Archived Stock Item');
-select lives_ok(
+select throws_ok(
   $$ insert into public.stock_items (name, kind, unit, quantity, low_stock_threshold, pack_size)
      values ('Supply A', 'supply', 'strip', 50, 10, 25) $$,
-  'the owner can still create a Stock Item with its initial quantity');
+  '42501', null, 'the owner cannot create a Stock Item directly');
 select throws_ok(
   $$ update public.authorizations set archived_at = app.now() $$,
   '42501', null, 'the owner cannot set an Authorization''s archived_at directly');
@@ -221,11 +221,13 @@ select results_eq(
   'the owner still reads the rows the RPCs wrote'
 );
 
--- the owner can still edit the unguarded columns directly
-select lives_ok(
+-- a Stock Item is edited only through update_stock_item()
+select throws_ok(
   $$ update public.stock_items set name = 'Medication C', low_stock_threshold = 3
      where id = current_setting('test.item')::uuid $$,
-  'the owner can still edit a Stock Item''s other fields');
+  '42501', null, 'the owner cannot edit a Stock Item directly');
+
+-- the owner can still edit the unguarded columns directly
 select lives_ok(
   $$ update public.appointments set notes = 'Bring the referral'
      where id = current_setting('test.appt')::uuid $$,
