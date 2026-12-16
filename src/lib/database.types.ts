@@ -679,6 +679,41 @@ export type Database = {
           subscriptions: Json;
         }[];
       };
+      create_stock_item: {
+        Args: {
+          effective_from?: string;
+          interval_days?: number;
+          kind: Database['public']['Enums']['stock_item_kind'];
+          low_stock_threshold?: number;
+          name: string;
+          pack_size?: number;
+          pattern?: Database['public']['Enums']['dose_schedule_pattern'];
+          quantity?: number;
+          strength?: string;
+          times?: Json;
+          unit: string;
+          weekdays?: number[];
+        };
+        Returns: {
+          archived_at: string | null;
+          created_at: string;
+          id: string;
+          kind: Database['public']['Enums']['stock_item_kind'];
+          low_stock_threshold: number;
+          name: string;
+          owner_id: string;
+          pack_size: number | null;
+          quantity: number;
+          strength: string | null;
+          unit: string;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'stock_items';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       dismiss_delivery_problems: { Args: Record<PropertyKey, never>; Returns: undefined };
       duplicate_appointment: {
         Args: { appointment_id: string; ends_at: string; starts_at: string };
@@ -948,6 +983,41 @@ export type Database = {
           to: 'doses';
           isOneToOne: false;
           isSetofReturn: true;
+        };
+      };
+      update_stock_item: {
+        Args: {
+          effective_from?: string;
+          interval_days?: number;
+          kind: Database['public']['Enums']['stock_item_kind'];
+          low_stock_threshold?: number;
+          name: string;
+          pack_size?: number;
+          pattern?: Database['public']['Enums']['dose_schedule_pattern'];
+          stock_item_id: string;
+          strength?: string;
+          times?: Json;
+          unit: string;
+          weekdays?: number[];
+        };
+        Returns: {
+          archived_at: string | null;
+          created_at: string;
+          id: string;
+          kind: Database['public']['Enums']['stock_item_kind'];
+          low_stock_threshold: number;
+          name: string;
+          owner_id: string;
+          pack_size: number | null;
+          quantity: number;
+          strength: string | null;
+          unit: string;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'stock_items';
+          isOneToOne: true;
+          isSetofReturn: false;
         };
       };
     };
