@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import type { StockItemEdit, StockItemInput, StockItemKind } from './stockItems';
+import type { StockItemEdit, StockItemInput, StockItemKind, StockItemValues } from './stockItems';
 import { DoseScheduleFields } from '@/features/doses/DoseScheduleFields';
 import {
   emptyScheduleDraft,
   scheduleInputFrom,
+  scheduleProblem,
   type DoseScheduleDraft,
 } from '@/features/doses/scheduleDraft';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,19 +19,18 @@ import { Label } from '@/components/ui/label';
  * Dose, a Restock or a Stock Count, so the drift gets recorded.
  *
  * A new medication comes with its first Dose Schedule, and so does a supply
- * changed to a medication; Save waits until a pattern is picked. Any other
- * schedule change is made in the medication's Dose Schedule section.
+ * changed to a medication; Save says what the schedule still needs instead of
+ * submitting. Any other schedule change is made in the medication's Dose
+ * Schedule section.
  */
-export function StockItemForm({
-  initial,
-  submitting = false,
-  onSubmit,
-}: {
-  initial?: Omit<StockItemInput, 'schedule'>;
-  submitting?: boolean;
-  /** Called without `quantity` when editing (`initial` given). */
-  onSubmit: (input: StockItemEdit | StockItemInput) => void;
-}) {
+export function StockItemForm(
+  props: { submitting?: boolean } & (
+    | { initial?: undefined; onSubmit: (input: StockItemInput) => void }
+    /** Editing: called without `quantity`. */
+    | { initial: StockItemValues; onSubmit: (edit: StockItemEdit) => void }
+  ),
+) {
+  const { initial, submitting = false } = props;
   const [name, setName] = useState(initial?.name ?? '');
   const [kind, setKind] = useState<StockItemKind>(initial?.kind ?? 'medication');
   const [strength, setStrength] = useState(initial?.strength ?? '');
@@ -43,19 +44,28 @@ export function StockItemForm({
   const [scheduleDraft, setScheduleDraft] = useState<DoseScheduleDraft>(emptyScheduleDraft);
   const asksSchedule = kind === 'medication' && (!initial || initial.kind === 'supply');
   const schedule = asksSchedule ? scheduleInputFrom(scheduleDraft) : null;
+  // Shown once Save is tried, and gone as soon as the schedule is fixed.
+  const [triedSave, setTriedSave] = useState(false);
+  const problem = asksSchedule && triedSave ? scheduleProblem(scheduleDraft) : null;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    const edit: StockItemEdit = {
+    setTriedSave(true);
+    if (asksSchedule && !schedule) return;
+    const fields = {
       name: name.trim(),
-      kind,
       strength: kind === 'medication' && strength.trim() ? strength.trim() : null,
       unit: unit.trim(),
       low_stock_threshold: Number(threshold),
       pack_size: packSize.trim() ? Number(packSize) : null,
-      ...(schedule && { schedule }),
     };
-    onSubmit(initial ? edit : { ...edit, quantity: Number(quantity) });
+    if (props.initial) {
+      props.onSubmit(schedule ? { ...fields, kind: 'medication', schedule } : { ...fields, kind });
+    } else if (kind === 'supply') {
+      props.onSubmit({ ...fields, quantity: Number(quantity), kind: 'supply' });
+    } else if (schedule) {
+      props.onSubmit({ ...fields, quantity: Number(quantity), kind: 'medication', schedule });
+    }
   }
 
   return (
@@ -133,7 +143,12 @@ export function StockItemForm({
           <DoseScheduleFields value={scheduleDraft} onChange={setScheduleDraft} />
         </fieldset>
       )}
-      <Button type="submit" className="w-full" disabled={submitting || (asksSchedule && !schedule)}>
+      {problem && (
+        <Alert role="alert" variant="destructive">
+          {problem}
+        </Alert>
+      )}
+      <Button type="submit" className="w-full" disabled={submitting}>
         Save
       </Button>
     </form>

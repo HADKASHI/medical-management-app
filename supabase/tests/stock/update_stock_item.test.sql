@@ -1,7 +1,7 @@
 -- Editing a Stock Item. Its Dose Schedule is edited on its own, except when a
 -- supply becomes a medication: then the first version comes with the edit.
 begin;
-select plan(10);
+select plan(14);
 
 select tests.as_owner();
 select tests.at('2026-03-10 12:00+02');
@@ -89,6 +89,43 @@ select results_eq(
   $$ values ('medication'::public.stock_item_kind, 'daily'::public.dose_schedule_pattern,
              '09:00'::time, 2::numeric) $$,
   'the new medication has its first Dose Schedule version'
+);
+
+-- a medication becoming a supply stops being dosed
+select tests.at('2026-03-10 07:00+02');
+select set_config('test.dosed', tests.make_stock_item(name => 'Medication D')::text, true);
+select tests.make_schedule(current_setting('test.dosed')::uuid, times => '{08:00,20:00}');
+select tests.make_schedule(current_setting('test.dosed')::uuid, times => '{09:00}', effective_from => '2026-03-20');
+select tests.tick_at('2026-03-10 08:00+02');
+select tests.at('2026-03-10 12:00+02');
+
+select lives_ok(
+  $$ select public.update_stock_item(
+       stock_item_id => current_setting('test.dosed')::uuid,
+       name => 'Supply D', kind => 'supply', unit => 'pill') $$,
+  'a medication can become a supply'
+);
+
+select is_empty(
+  $$ select 1 from public.dose_schedules
+     where stock_item_id = current_setting('test.dosed')::uuid
+       and (effective_to is null or (effective_to > '2026-03-10' and effective_to > effective_from)) $$,
+  'no Dose Schedule version is in force from today, the future one included'
+);
+
+select results_eq(
+  $$ select status from public.doses where stock_item_id = current_setting('test.dosed')::uuid $$,
+  $$ values ('skipped'::public.dose_status) $$,
+  'its pending Dose is skipped'
+);
+
+select tests.tick_at('2026-03-10 20:00+02');
+select tests.tick_at('2026-03-21 09:00+02');
+
+select results_eq(
+  $$ select count(*)::int from public.doses where stock_item_id = current_setting('test.dosed')::uuid $$,
+  $$ values (1) $$,
+  'no Dose is generated for it afterwards'
 );
 
 -- only the owner

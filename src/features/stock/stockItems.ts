@@ -1,26 +1,34 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Database } from '@/lib/database.types';
 import { getSupabase } from '@/lib/supabase';
-import type { DoseScheduleInput } from '@/features/doses/doseSchedules';
+import { invalidateDoseSchedules, type DoseScheduleInput } from '@/features/doses/doseSchedules';
 
 export type StockItem = Database['public']['Tables']['stock_items']['Row'];
 export type StockItemKind = Database['public']['Enums']['stock_item_kind'];
+
+type StockItemFields = Pick<
+  StockItem,
+  'name' | 'strength' | 'unit' | 'low_stock_threshold' | 'pack_size'
+>;
+
+/** A Stock Item's own values, as the edit form starts from them. */
+export type StockItemValues = StockItemFields & Pick<StockItem, 'kind' | 'quantity'>;
 
 /**
  * The fields the owner enters when creating a Stock Item. A medication comes
  * with its first Dose Schedule; a supply has none.
  */
-export type StockItemInput = Pick<
-  StockItem,
-  'name' | 'kind' | 'strength' | 'unit' | 'quantity' | 'low_stock_threshold' | 'pack_size'
-> & { schedule?: DoseScheduleInput };
+export type StockItemInput = StockItemFields &
+  Pick<StockItem, 'quantity'> &
+  ({ kind: 'medication'; schedule: DoseScheduleInput } | { kind: 'supply'; schedule?: never });
 
 /**
  * The fields the owner edits later. Quantity is not among them: it changes
  * only through a taken Dose, a Restock or a Stock Count. A schedule comes
  * with an edit only when a supply becomes a medication.
  */
-export type StockItemEdit = Omit<StockItemInput, 'quantity'>;
+export type StockItemEdit = StockItemFields &
+  ({ kind: StockItemKind; schedule?: never } | { kind: 'medication'; schedule: DoseScheduleInput });
 
 const stockItemsKey = ['stock_items'] as const;
 
@@ -37,7 +45,7 @@ export function useStockItems() {
 }
 
 /** The RPC arguments for a Stock Item's fields and, if given, its Dose Schedule. */
-function stockItemArgs({ schedule, ...fields }: StockItemEdit) {
+function stockItemArgs({ schedule, ...fields }: StockItemEdit | StockItemInput) {
   return {
     name: fields.name,
     kind: fields.kind,
@@ -81,8 +89,7 @@ export function useSaveStockItem() {
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: stockItemsKey }),
-        queryClient.invalidateQueries({ queryKey: ['dose_schedule'] }),
-        queryClient.invalidateQueries({ queryKey: ['dose_schedule_versions'] }),
+        invalidateDoseSchedules(queryClient),
       ]),
   });
 }

@@ -12,7 +12,10 @@ test('a new medication is created with its Dose Schedule and gets a Run-Out Date
   await page.getByLabel('Name').fill(name);
   await page.getByLabel('Unit').fill('pill');
   await page.getByLabel('Quantity').fill('30');
-  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+  // Saving with no pattern stays on the form, at the Pattern field.
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByLabel('Pattern')).toBeFocused();
+  await expect(page).toHaveURL(/\/stock\/new$/);
 
   await page.getByLabel('Pattern').selectOption('daily');
   await page.getByLabel('Time').fill('08:00');

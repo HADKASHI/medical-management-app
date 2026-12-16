@@ -116,4 +116,15 @@ describe('Dose Schedule form', () => {
       effective_from: null,
     });
   });
+
+  it('asks for a weekday before saving a Weekdays schedule', () => {
+    const onSubmit = vi.fn();
+    render(<DoseScheduleForm onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText('Pattern'), { target: { value: 'weekdays' } });
+    save();
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Pick at least one weekday.');
+  });
 });

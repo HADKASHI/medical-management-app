@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { Database } from '@/lib/database.types';
 import { getSupabase } from '@/lib/supabase';
 import { todayInApp } from '@/lib/time';
@@ -21,8 +21,22 @@ export type DoseScheduleInput = {
   effective_from: string | null;
 };
 
-const scheduleKey = (stockItemId: string) => ['dose_schedule', stockItemId] as const;
+const schedulesKey = ['dose_schedule'] as const;
+const scheduleKey = (stockItemId: string) => [...schedulesKey, stockItemId] as const;
 const scheduleVersionsKey = ['dose_schedule_versions'] as const;
+
+/**
+ * Refetch Dose Schedules after a save: one Stock Item's current version (or
+ * every item's when no id is given) and the versions behind the Run-Out Date.
+ */
+export function invalidateDoseSchedules(queryClient: QueryClient, stockItemId?: string) {
+  return Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: stockItemId ? scheduleKey(stockItemId) : schedulesKey,
+    }),
+    queryClient.invalidateQueries({ queryKey: scheduleVersionsKey }),
+  ]);
+}
 
 /**
  * Every Dose Schedule version not yet ended (the current one and any future
@@ -96,10 +110,6 @@ export function useSaveDoseSchedule() {
       });
       if (error) throw error;
     },
-    onSuccess: (_data, { stockItemId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: scheduleKey(stockItemId) }),
-        queryClient.invalidateQueries({ queryKey: scheduleVersionsKey }),
-      ]),
+    onSuccess: (_data, { stockItemId }) => invalidateDoseSchedules(queryClient, stockItemId),
   });
 }

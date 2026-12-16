@@ -1,5 +1,6 @@
 -- A medication is created together with its first Dose Schedule version, and a
--- supply becomes a medication only with one (#59). Both go through these
+-- supply becomes a medication only with one (#59). A medication that becomes a
+-- supply stops being dosed, as an Archived one does. Both go through these
 -- functions so the item and its schedule are saved together or not at all;
 -- the schedule rules stay in save_dose_schedule(). The client no longer
 -- inserts or updates stock_items directly.
@@ -80,7 +81,9 @@ grant execute on function public.create_stock_item(
 -- Edit a Stock Item's fields. Quantity changes only through a taken Dose, a
 -- Restock or a Stock Count. Schedule fields are given only when a supply
 -- becomes a medication; any other schedule change goes through
--- save_dose_schedule().
+-- save_dose_schedule(). When a medication becomes a supply, its Dose Schedule
+-- versions end today (a future one included) and its pending Doses are
+-- skipped, so no Dose is due for a supply.
 create or replace function public.update_stock_item(
   stock_item_id uuid,
   name text,
@@ -102,8 +105,11 @@ set search_path = ''
 as $$
 declare
   owner uuid := app.signed_in_owner();
+  now_ timestamptz := app.now();
+  today date := (now_ at time zone app.time_zone())::date;
   item public.stock_items;
   becomes_medication boolean;
+  becomes_supply boolean;
 begin
   select * into item
   from public.stock_items s
@@ -116,6 +122,7 @@ begin
   end if;
 
   becomes_medication := item.kind = 'supply' and update_stock_item.kind = 'medication';
+  becomes_supply := item.kind = 'medication' and update_stock_item.kind = 'supply';
 
   if becomes_medication and update_stock_item.pattern is null then
     raise exception 'A medication needs a Dose Schedule' using errcode = '22023';
@@ -149,6 +156,19 @@ begin
       interval_days => update_stock_item.interval_days,
       effective_from => update_stock_item.effective_from
     );
+  elsif becomes_supply then
+    update public.dose_schedules d
+    set effective_to = greatest(d.effective_from, today)
+    where d.stock_item_id = item.id
+      and d.owner_id = owner
+      and (d.effective_to is null or d.effective_to > today);
+
+    update public.doses d
+    set status = 'skipped',
+        status_changed_at = now_
+    where d.stock_item_id = item.id
+      and d.owner_id = owner
+      and d.status = 'pending';
   end if;
 
   return item;

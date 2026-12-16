@@ -36,7 +36,7 @@ erDiagram
 
 `quantity` is stored and updated in the same transaction as the event that changes it (a taken Dose, a Restock, or a Stock Count). History comes from those events, not from replaying them.
 
-A Stock Item is created with `create_stock_item()` and edited with `update_stock_item()` ([#59](https://github.com/HADKASHI/medical-management-app/issues/59)). A medication is created **together with its first Dose Schedule version** (As Needed counts), and a supply changed to a medication needs one in the same way. Both are saved in one transaction through `save_dose_schedule()`, so an invalid schedule saves neither. A supply never takes a schedule. Any other schedule change goes through `save_dose_schedule()` on its own. Medications created before this rule may still have no schedule and show **Not scheduled**.
+A Stock Item is created with `create_stock_item()` and edited with `update_stock_item()` ([#59](https://github.com/HADKASHI/medical-management-app/issues/59)). A medication is created **together with its first Dose Schedule version** (As Needed counts), and a supply changed to a medication needs one in the same way. Both are saved in one transaction through `save_dose_schedule()`, so an invalid schedule saves neither. A supply never takes a schedule: when a medication becomes a supply, its Dose Schedule versions end today (a future one included) and its pending Doses are skipped, as when it is Archived. Any other schedule change goes through `save_dose_schedule()` on its own. Medications created before this rule may still have no schedule and show **Not scheduled**.
 
 ### `restocks`
 | column | type | notes |

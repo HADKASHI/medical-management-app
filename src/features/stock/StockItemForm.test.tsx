@@ -89,16 +89,44 @@ describe('Stock Item form', () => {
   });
 
   it('asks a new medication for its Dose Schedule, with no pattern picked', () => {
-    render(<StockItemForm onSubmit={vi.fn()} />);
+    const onSubmit = vi.fn();
+    render(<StockItemForm onSubmit={onSubmit} />);
 
     expect(screen.getByLabelText('Pattern')).toHaveValue('');
+    expect(screen.getByLabelText('Pattern')).toBeRequired();
     expect(screen.queryByLabelText('Time')).not.toBeInTheDocument();
-    expect(saveButton()).toBeDisabled();
+
+    fillMedicationA();
+    fireEvent.click(saveButton());
+
+    // The browser's own validation stops it at the required Pattern field.
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Pattern')).toBeInvalid();
 
     fireEvent.change(screen.getByLabelText('Pattern'), { target: { value: 'daily' } });
 
+    expect(screen.getByLabelText('Pattern')).toBeValid();
     expect(screen.getByLabelText('Time')).toBeInTheDocument();
-    expect(saveButton()).toBeEnabled();
+  });
+
+  it('asks for a weekday before saving a Weekdays schedule', () => {
+    const onSubmit = vi.fn();
+    render(<StockItemForm onSubmit={onSubmit} />);
+
+    fillMedicationA();
+    fireEvent.change(screen.getByLabelText('Pattern'), { target: { value: 'weekdays' } });
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '08:00' } });
+    fireEvent.click(saveButton());
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Pick at least one weekday.');
+
+    fireEvent.click(screen.getByLabelText('Mon'));
+    fireEvent.click(saveButton());
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ schedule: expect.objectContaining({ weekdays: [1] }) }),
+    );
   });
 
   it('submits a new medication together with its Dose Schedule', () => {
@@ -133,7 +161,6 @@ describe('Stock Item form', () => {
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'supply' } });
 
     expect(screen.queryByLabelText('Pattern')).not.toBeInTheDocument();
-    expect(saveButton()).toBeEnabled();
   });
 
   it('keeps the typed Dose Schedule when Kind is switched to Supply and back', () => {
@@ -173,7 +200,8 @@ describe('Stock Item form', () => {
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'medication' } });
 
     expect(screen.getByLabelText('Pattern')).toHaveValue('');
-    expect(saveButton()).toBeDisabled();
+    fireEvent.click(saveButton());
+    expect(onSubmit).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText('Pattern'), { target: { value: 'as_needed' } });
     fireEvent.click(saveButton());
