@@ -19,7 +19,7 @@ select set_config('test.medication_id', (select id::text from public.stock_items
 select results_eq(
   $$ select name, low_stock_threshold from public.update_stock_item(
        stock_item_id => current_setting('test.medication_id')::uuid,
-       name => 'Medication B', kind => 'medication', strength => '50 mg', unit => 'pill',
+       name => 'Medication B', strength => '50 mg', unit => 'pill',
        low_stock_threshold => 5, pack_size => 30) $$,
   $$ values ('Medication B'::text, 5::numeric) $$,
   'the owner can edit a Stock Item'
@@ -30,7 +30,7 @@ select tests.as_stranger();
 select throws_ok(
   $$ select public.update_stock_item(
        stock_item_id => current_setting('test.medication_id')::uuid,
-       name => 'Medication C', kind => 'medication', unit => 'pill') $$,
+       name => 'Medication C', unit => 'pill') $$,
   'P0002',
   'Stock Item not found',
   'a stranger cannot edit the owner''s Stock Item'
@@ -70,7 +70,7 @@ select lives_ok(
 select throws_ok(
   $$ select public.update_stock_item(
        stock_item_id => (select id from public.stock_items where name = 'Supply A'),
-       name => 'Supply A', kind => 'supply', strength => '5 mg', unit => 'strip') $$,
+       name => 'Supply A', strength => '5 mg', unit => 'strip') $$,
   '23514',
   null,
   'strength cannot be added to an existing supply'

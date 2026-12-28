@@ -11,7 +11,7 @@ A medication or medical supply the owner keeps on hand, counted in a single **Un
 _Avoid_: Medication (for the general entity), product, supply item, drug
 
 **Kind**:
-Whether a **Stock Item** is a *medication* (has a strength, e.g. "50 mg") or a *supply* (test strips, syringes).
+Whether a **Stock Item** is a *medication* (has a strength, e.g. "50 mg") or a *supply* (test strips, syringes). Chosen when the item is created and never changed.
 _Avoid_: Type, category
 
 **Unit**:

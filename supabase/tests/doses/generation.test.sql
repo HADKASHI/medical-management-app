@@ -1,7 +1,7 @@
 -- Dose generation by app.tick() from active Dose Schedule versions, at their
 -- Asia/Jerusalem wall-clock times.
 begin;
-select plan(7);
+select plan(8);
 
 -- a daily schedule with 08:00 and 20:00 generates two Doses per day (earlier
 -- ones become missed through the Confirmation Window, tested on its own)
@@ -107,6 +107,20 @@ select results_eq(
      where stock_item_id = (select id from public.stock_items where name = 'Medication X') $$,
   $$ values ('2026-02-01 08:00+02'::timestamptz) $$,
   'an Archived Stock Item gets no new Doses'
+);
+
+-- a supply gets no Doses, even with a schedule left from when Kind could change
+select tests.at('2026-02-03 07:00 Asia/Jerusalem');
+select tests.make_schedule(tests.make_stock_item(name => 'Supply S'), times => '{08:00}');
+reset role;
+update public.stock_items set kind = 'supply' where name = 'Supply S';
+select tests.as_owner();
+select tests.tick_at('2026-02-03 08:00 Asia/Jerusalem');
+
+select is_empty(
+  $$ select 1 from public.doses
+     where stock_item_id = (select id from public.stock_items where name = 'Supply S') $$,
+  'a supply gets no Doses'
 );
 
 select * from finish();
