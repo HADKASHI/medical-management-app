@@ -5,7 +5,7 @@ Ready-to-copy files for the **private** `medical-management-backups` repo. They 
 | file | what it does |
 |---|---|
 | `.github/workflows/backup.yml` | daily at 03:00 Israel time (01:00 UTC), and on demand: dump, restore check, encrypt with age, commit `dumps/YYYY/YYYY-MM-DD.sql.age`, then `record_backup()` |
-| `scripts/dump-and-check.sh` | roles, schema (`public` and `app`), the owner's `auth.users` row and the data (`--use-copy`), loaded into a throwaway Supabase Postgres container; fails unless every `public` table's row count matches live |
+| `scripts/dump-and-check.sh` | roles, schema (`public` and `app`), the owner's `auth.users` row and the data (`--use-copy`), loaded into a throwaway Supabase Postgres container; fails unless every `public` table's row count, and the API roles' permissions, match live |
 
 ## Install
 
@@ -23,4 +23,4 @@ Ready-to-copy files for the **private** `medical-management-backups` repo. They 
 
 ## Restore runbook
 
-Follow [Restore runbook](../../docs/spec/backups-export.md#restore-runbook). The dump already contains the owner's `auth.users` row, so after step 2 (`age -d -i <private key> YYYY-MM-DD.sql.age | gunzip > restore.sql`) step 3 is one `psql -v ON_ERROR_STOP=1 -f restore.sql` through the new project's session pooler.
+Follow [Restore runbook](../../docs/spec/backups-export.md#restore-runbook). The dump already contains the owner's `auth.users` row, the applied migration versions (first line) and the permissions, but not the pg_cron job.
