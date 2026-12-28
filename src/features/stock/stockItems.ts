@@ -24,11 +24,10 @@ export type StockItemInput = StockItemFields &
 
 /**
  * The fields the owner edits later. Quantity is not among them: it changes
- * only through a taken Dose, a Restock or a Stock Count. A schedule comes
- * with an edit only when a supply becomes a medication.
+ * only through a taken Dose, a Restock or a Stock Count. Nor is Kind, which is
+ * chosen once, at creation.
  */
-export type StockItemEdit = StockItemFields &
-  ({ kind: StockItemKind; schedule?: never } | { kind: 'medication'; schedule: DoseScheduleInput });
+export type StockItemEdit = StockItemFields;
 
 const stockItemsKey = ['stock_items'] as const;
 
@@ -44,22 +43,25 @@ export function useStockItems() {
   });
 }
 
-/** The RPC arguments for a Stock Item's fields and, if given, its Dose Schedule. */
-function stockItemArgs({ schedule, ...fields }: StockItemEdit | StockItemInput) {
+/** The RPC arguments for the fields that creating and editing share. */
+function fieldArgs(fields: StockItemFields) {
   return {
     name: fields.name,
-    kind: fields.kind,
     unit: fields.unit,
     strength: fields.strength ?? undefined,
     low_stock_threshold: fields.low_stock_threshold,
     pack_size: fields.pack_size ?? undefined,
-    ...(schedule && {
-      pattern: schedule.pattern,
-      times: schedule.times,
-      weekdays: schedule.weekdays ?? undefined,
-      interval_days: schedule.interval_days ?? undefined,
-      effective_from: schedule.effective_from ?? undefined,
-    }),
+  };
+}
+
+/** The RPC arguments for a new medication's first Dose Schedule. */
+function scheduleArgs(schedule: DoseScheduleInput) {
+  return {
+    pattern: schedule.pattern,
+    times: schedule.times,
+    weekdays: schedule.weekdays ?? undefined,
+    interval_days: schedule.interval_days ?? undefined,
+    effective_from: schedule.effective_from ?? undefined,
   };
 }
 
@@ -77,12 +79,14 @@ export function useSaveStockItem() {
       const { error } =
         save.id === undefined
           ? await supabase.rpc('create_stock_item', {
-              ...stockItemArgs(save.input),
+              ...fieldArgs(save.input),
+              kind: save.input.kind,
               quantity: save.input.quantity,
+              ...(save.input.schedule && scheduleArgs(save.input.schedule)),
             })
           : await supabase.rpc('update_stock_item', {
               stock_item_id: save.id,
-              ...stockItemArgs(save.input),
+              ...fieldArgs(save.input),
             });
       if (error) throw error;
     },

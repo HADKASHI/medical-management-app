@@ -16,10 +16,11 @@ import { Label } from '@/components/ui/label';
  * Quantity is set only at creation: afterwards it changes through a taken
  * Dose, a Restock or a Stock Count, so the drift gets recorded.
  *
- * A new medication comes with its first Dose Schedule, and so does a supply
- * changed to a medication; the browser's own validation stops Save at
- * whatever the schedule still needs. Any other schedule change is made in the medication's Dose
- * Schedule section.
+ * Kind is chosen only at creation too; an edit just shows it.
+ *
+ * A new medication comes with its first Dose Schedule; the browser's own
+ * validation stops Save at whatever the schedule still needs. Later schedule
+ * changes are made in the medication's Dose Schedule section.
  */
 export function StockItemForm(
   props: { submitting?: boolean } & (
@@ -40,10 +41,7 @@ export function StockItemForm(
   );
   // Kept while Kind is switched away, so switching back restores it.
   const [scheduleDraft, setScheduleDraft] = useState<DoseScheduleDraft>(emptyScheduleDraft);
-  // The Kind the item had when the form opened: a refetch of `initial` after
-  // saving (or in the background) must not change what the form asks for.
-  const [startKind] = useState(initial?.kind);
-  const asksSchedule = kind === 'medication' && startKind !== 'medication';
+  const asksSchedule = !initial && kind === 'medication';
   const schedule = asksSchedule ? scheduleInputFrom(scheduleDraft) : null;
 
   function handleSubmit(event: FormEvent) {
@@ -57,7 +55,7 @@ export function StockItemForm(
       pack_size: packSize.trim() ? Number(packSize) : null,
     };
     if (props.initial) {
-      props.onSubmit(schedule ? { ...fields, kind: 'medication', schedule } : { ...fields, kind });
+      props.onSubmit(fields);
     } else if (kind === 'supply') {
       props.onSubmit({ ...fields, quantity: Number(quantity), kind: 'supply' });
     } else if (schedule) {
@@ -71,13 +69,19 @@ export function StockItemForm(
         Name
         <Input required value={name} onChange={(e) => setName(e.target.value)} />
       </Label>
-      <Label>
-        Kind
-        <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as StockItemKind)}>
-          <option value="medication">Medication</option>
-          <option value="supply">Supply</option>
-        </NativeSelect>
-      </Label>
+      {initial ? (
+        <p className="text-muted-foreground">
+          Kind: {kind === 'medication' ? 'Medication' : 'Supply'}
+        </p>
+      ) : (
+        <Label>
+          Kind
+          <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as StockItemKind)}>
+            <option value="medication">Medication</option>
+            <option value="supply">Supply</option>
+          </NativeSelect>
+        </Label>
+      )}
       {kind === 'medication' && (
         <Label>
           Strength

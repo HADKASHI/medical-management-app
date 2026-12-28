@@ -36,7 +36,7 @@ select throws_ok(
 select tests.set_quantity(current_setting('test.item')::uuid, 4);
 select public.update_stock_item(
   stock_item_id => current_setting('test.item')::uuid,
-  name => 'Medication A', kind => 'medication', unit => 'pill', pack_size => 30);
+  name => 'Medication A', unit => 'pill', pack_size => 30);
 
 select results_eq(
   $$ select quantity from public.record_restock(

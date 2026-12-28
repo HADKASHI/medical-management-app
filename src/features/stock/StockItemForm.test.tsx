@@ -185,15 +185,6 @@ describe('Stock Item form', () => {
     );
   });
 
-  it('keeps asking for the Dose Schedule while the edited supply reloads as a medication', () => {
-    const { rerender } = render(<StockItemForm initial={supplyA} onSubmit={vi.fn()} />);
-
-    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'medication' } });
-    rerender(<StockItemForm initial={{ ...supplyA, kind: 'medication' }} onSubmit={vi.fn()} />);
-
-    expect(screen.getByLabelText('Pattern')).toBeInTheDocument();
-  });
-
   it('asks no Dose Schedule when editing a medication', () => {
     render(
       <StockItemForm
@@ -205,35 +196,24 @@ describe('Stock Item form', () => {
     expect(screen.queryByLabelText('Pattern')).not.toBeInTheDocument();
   });
 
-  it('asks for a Dose Schedule when a supply is changed to a medication', () => {
+  it.each([
+    ['medication', 'Medication'],
+    ['supply', 'Supply'],
+  ] as const)('shows the Kind of an edited %s without letting it change', (kind, label) => {
     const onSubmit = vi.fn();
-    render(<StockItemForm initial={supplyA} onSubmit={onSubmit} />);
+    render(<StockItemForm initial={{ ...supplyA, kind }} onSubmit={onSubmit} />);
 
-    expect(screen.queryByLabelText('Pattern')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Kind')).not.toBeInTheDocument();
+    expect(screen.getByText(`Kind: ${label}`)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'medication' } });
-
-    expect(screen.getByLabelText('Pattern')).toHaveValue('');
-    fireEvent.click(saveButton());
-    expect(onSubmit).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByLabelText('Pattern'), { target: { value: 'as_needed' } });
     fireEvent.click(saveButton());
 
     expect(onSubmit).toHaveBeenCalledWith({
       name: 'Supply A',
-      kind: 'medication',
       strength: null,
       unit: 'strip',
       low_stock_threshold: 10,
       pack_size: null,
-      schedule: {
-        pattern: 'as_needed',
-        times: [],
-        weekdays: null,
-        interval_days: null,
-        effective_from: null,
-      },
     });
   });
 });

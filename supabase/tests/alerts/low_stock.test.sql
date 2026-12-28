@@ -24,7 +24,7 @@ select is_empty(
 
 select public.update_stock_item(
   stock_item_id => current_setting('test.item')::uuid,
-  name => 'Medication A', kind => 'medication', unit => 'pill', low_stock_threshold => 10);
+  name => 'Medication A', unit => 'pill', low_stock_threshold => 10);
 
 select results_eq(
   $$ select stock_item_id, message from public.alerts $$,

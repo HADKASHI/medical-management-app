@@ -987,18 +987,12 @@ export type Database = {
       };
       update_stock_item: {
         Args: {
-          effective_from?: string;
-          interval_days?: number;
-          kind: Database['public']['Enums']['stock_item_kind'];
           low_stock_threshold?: number;
           name: string;
           pack_size?: number;
-          pattern?: Database['public']['Enums']['dose_schedule_pattern'];
           stock_item_id: string;
           strength?: string;
-          times?: Json;
           unit: string;
-          weekdays?: number[];
         };
         Returns: {
           archived_at: string | null;
