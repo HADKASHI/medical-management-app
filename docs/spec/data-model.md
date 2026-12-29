@@ -59,7 +59,7 @@ A Stock Item is created with `create_stock_item()` and edited with `update_stock
 
 ### Run-Out Date
 
-Not stored: worked out on every render from `quantity` and the Dose Schedule versions not yet ended ([#53](https://github.com/HADKASHI/medical-management-app/issues/53)). Future Doses don't exist as rows (Doses are generated only once due), so the estimate walks the schedule itself.
+Not stored: worked out on every render from `quantity`, the Dose Schedule versions not yet ended and the recent As Needed Doses ([#53](https://github.com/HADKASHI/medical-management-app/issues/53)). Future Doses don't exist as rows (Doses are generated only once due), so the estimate walks the schedule itself.
 
 - Shown on the stock list row and under the quantity on the Stock Item page.
 - Only unarchived medications get one. A supply or an Archived item shows nothing.
@@ -67,7 +67,8 @@ Not stored: worked out on every render from `quantity` and the Dose Schedule ver
 - Walk the Asia/Jerusalem calendar from today, through each day's version in force, counting only Doses due after now. Pending, missed and skipped Doses don't count, and every future Dose is assumed taken. The Run-Out Date is the day of the first Dose the remaining stock cannot fully cover, counted against zero, not `low_stock_threshold`.
 - The walk stops at 365 days and shows **more than a year**, or nothing if no Dose fell in that time.
 - `daily`, `weekdays` and `every_n_days` versions are walked by the same rules as Dose generation: `every_n_days` counts from the version's `effective_from`, and no Dose due before its `created_at` counts. A future version takes over on its `effective_from`.
-- `as_needed` versions aren't estimated yet ([#56](https://github.com/HADKASHI/medical-management-app/issues/56)). If the walk reaches a day on one, it shows nothing rather than a date it can't back up.
+- Each day on an `as_needed` version, today included, uses the medication's daily average: its taken As Needed Doses of the last 60 days divided by 60. If the version in force today is `as_needed` and started less than 60 days ago, only the days since it started count, its first day and today included ([#56](https://github.com/HADKASHI/medical-management-app/issues/56)).
+- If the stock lasts until an `as_needed` day and there is no average, it shows **No estimate yet: log Doses to get one**. This also holds for a future `as_needed` version: assuming no use would show "more than a year", which nothing backs up.
 - Shown as "runs out today", "runs out tomorrow" or "runs out in ~N days (Mon 4 Jan)". It is red at 7 days or less, and Out now is always red.
 
 This is a deliberate exception to [ADR 0004](../adr/0004-domain-logic-in-postgres-with-outbox.md): a display-only estimate in the client that never writes data, so it can move into SQL later at little cost.

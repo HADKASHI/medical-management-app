@@ -14,10 +14,14 @@ export type ScheduleVersion = Pick<
   'pattern' | 'weekdays' | 'interval_days' | 'effective_from' | 'effective_to' | 'created_at'
 > & { dose_times: Pick<Tables['dose_times']['Row'], 'time_of_day' | 'amount'>[] };
 
+/** An As Needed Dose that was taken. */
+export type AsNeededDose = { taken_at: string; amount: number };
+
 export type RunOut =
   | { kind: 'date'; date: string; daysLeft: number; label: string; red: boolean }
   | { kind: 'out-now'; label: 'Out now'; red: true }
   | { kind: 'not-scheduled'; label: 'Not scheduled'; red: false }
+  | { kind: 'no-estimate'; label: 'No estimate yet: log Doses to get one'; red: false }
   | { kind: 'beyond-a-year'; label: 'more than a year'; red: false }
   | { kind: 'none'; label: null; red: false };
 
@@ -27,28 +31,47 @@ const RED_DAYS = 7;
 /** The walk looks this many days ahead, then reads "more than a year". */
 const HORIZON_DAYS = 365;
 
+/** As Needed use is averaged over this many days, today included. */
+export const AS_NEEDED_WINDOW_DAYS = 60;
+
+/** Repeatedly subtracting a fractional average drifts by far less than this. */
+const ROUNDING = 1e-9;
+
 /**
  * A medication's Run-Out Date: the first day its stock can no longer fully
  * cover its next Dose. Display-only; it never writes data.
  */
-export function runOutDate(item: RunOutItem, schedules: ScheduleVersion[], now: Date): RunOut {
+export function runOutDate(
+  item: RunOutItem,
+  schedules: ScheduleVersion[],
+  asNeededDoses: AsNeededDose[],
+  now: Date,
+): RunOut {
   if (item.kind !== 'medication' || item.archived_at) return NONE;
   if (item.quantity <= 0) return { kind: 'out-now', label: 'Out now', red: true };
   if (schedules.length === 0) return { kind: 'not-scheduled', label: 'Not scheduled', red: false };
 
   const today = todayInApp(now);
+  const dailyAverage = asNeededDailyAverage(asNeededDoses, versionOn(today, schedules), today);
   let stock = item.quantity;
   let used = false;
   for (let date = today; daysBetween(today, date) <= HORIZON_DAYS; date = nextDate(date)) {
-    const doses = dosesOn(date, schedules);
-    // A pattern this walk can't count yet: a guess here could hide a real run-out.
-    if (doses === null) return NONE;
-    for (const due of doses) {
-      if (due.at <= now) continue;
-      if (stock < due.amount) {
-        return dateResult(date, daysBetween(today, date));
-      }
-      stock -= due.amount;
+    const version = versionOn(date, schedules);
+    if (!version) continue;
+    // Stock lasts until an As Needed day whose use is unknown: a guess could hide a real run-out.
+    if (version.pattern === 'as_needed' && dailyAverage === 0) {
+      return { kind: 'no-estimate', label: 'No estimate yet: log Doses to get one', red: false };
+    }
+    // An As Needed day uses the daily average; any other day, its Doses still ahead.
+    const amounts =
+      version.pattern === 'as_needed'
+        ? [dailyAverage]
+        : dosesOn(date, version)
+            .filter((due) => due.at > now)
+            .map((due) => due.amount);
+    for (const amount of amounts) {
+      if (stock < amount - ROUNDING) return dateResult(date, daysBetween(today, date));
+      stock -= amount;
       used = true;
     }
   }
@@ -77,20 +100,35 @@ function daysBetween(from: string, to: string): number {
 }
 
 /**
- * The Doses a day's version in force would create, in time order, or `null`
- * when that version is As Needed, which can't be counted yet.
+ * Units used per day, on average, by As Needed Doses over the last 60 days, or
+ * since the current As Needed version started if that is shorter.
  */
-function dosesOn(
-  date: string,
-  schedules: ScheduleVersion[],
-): { at: Date; amount: number }[] | null {
-  const [y = 0, mo = 1, d = 1] = date.split('-').map(Number);
-  const version = schedules.find(
+function asNeededDailyAverage(
+  doses: AsNeededDose[],
+  current: ScheduleVersion | undefined,
+  today: string,
+): number {
+  // Today counts as a day, so a version that started today has a window of 1.
+  const windowDays =
+    current?.pattern === 'as_needed'
+      ? Math.min(AS_NEEDED_WINDOW_DAYS, daysBetween(current.effective_from, today) + 1)
+      : AS_NEEDED_WINDOW_DAYS;
+  const total = doses
+    .filter((dose) => daysBetween(todayInApp(new Date(dose.taken_at)), today) < windowDays)
+    .reduce((sum, dose) => sum + dose.amount, 0);
+  return total / windowDays;
+}
+
+function versionOn(date: string, schedules: ScheduleVersion[]): ScheduleVersion | undefined {
+  return schedules.find(
     (s) => s.effective_from <= date && (s.effective_to === null || date < s.effective_to),
   );
-  if (!version) return [];
-  if (version.pattern === 'as_needed') return null;
+}
+
+/** The Doses a version would create on a day, in time order. */
+function dosesOn(date: string, version: ScheduleVersion): { at: Date; amount: number }[] {
   if (!hasDosesOn(date, version)) return [];
+  const [y = 0, mo = 1, d = 1] = date.split('-').map(Number);
   return version.dose_times
     .map((t) => {
       const [h = 0, m = 0] = t.time_of_day.split(':').map(Number);

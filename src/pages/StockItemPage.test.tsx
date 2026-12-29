@@ -39,6 +39,10 @@ vi.mock('@/features/doses/doseSchedules', () => ({
   useSaveDoseSchedule: () => idleMutation,
 }));
 
+vi.mock('@/features/doses/dueDoses', () => ({
+  useRecentAsNeededDoses: () => ({ data: new Map(), error: null }),
+}));
+
 vi.mock('@/features/stock/stockItems', () => ({
   useStockItems: () => ({ data: items, isPending: false, error: null }),
   useSaveStockItem: () => idleMutation,

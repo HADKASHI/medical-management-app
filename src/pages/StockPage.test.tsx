@@ -11,6 +11,8 @@ const items: StockItem[] = [
   stockItem({ id: '3', name: 'Medication B', archived_at: '2026-03-10T07:00:00Z' }),
   stockItem({ id: '4', name: 'Medication C', quantity: 0.5 }),
   stockItem({ id: '5', name: 'Medication D', quantity: 22 }),
+  stockItem({ id: '6', name: 'Medication E' }),
+  stockItem({ id: '7', name: 'Medication F', quantity: 11 }),
 ];
 
 const oncePerMorning: ScheduleVersion = {
@@ -23,9 +25,18 @@ const oncePerMorning: ScheduleVersion = {
   dose_times: [{ time_of_day: '08:00:00', amount: 1 }],
 };
 
+const asNeeded: ScheduleVersion = {
+  ...oncePerMorning,
+  pattern: 'as_needed',
+  effective_from: '2026-06-01',
+  dose_times: [],
+};
+
 const schedules = new Map([
   ['4', [oncePerMorning]],
   ['5', [oncePerMorning]],
+  ['6', [asNeeded]],
+  ['7', [asNeeded]],
 ]);
 
 let scheduleQuery: { data?: typeof schedules; error: Error | null } = {
@@ -35,6 +46,18 @@ let scheduleQuery: { data?: typeof schedules; error: Error | null } = {
 
 vi.mock('@/features/doses/doseSchedules', () => ({
   useDoseScheduleVersions: () => scheduleQuery,
+}));
+
+// Medication F: 30 pills in the last 60 days. Medication E: none.
+const asNeededDoses = new Map([['7', [{ taken_at: '2027-01-15T10:00:00Z', amount: 30 }]]]);
+
+let asNeededQuery: { data?: typeof asNeededDoses; error: Error | null } = {
+  data: asNeededDoses,
+  error: null,
+};
+
+vi.mock('@/features/doses/dueDoses', () => ({
+  useRecentAsNeededDoses: () => asNeededQuery,
 }));
 
 vi.mock('@/features/stock/stockItems', () => ({
@@ -99,6 +122,7 @@ describe('Stock list: Run-Out Date', () => {
   afterEach(() => {
     vi.useRealTimers();
     scheduleQuery = { data: schedules, error: null };
+    asNeededQuery = { data: asNeededDoses, error: null };
   });
 
   it("shows each medication's Run-Out Date on its row, red when close", () => {
@@ -135,6 +159,29 @@ describe('Stock list: Run-Out Date', () => {
     );
     const soon = screen.getByRole('listitem', { name: /Medication C/ });
     expect(within(soon).queryByText(/runs out/)).not.toBeInTheDocument();
+  });
+
+  it('estimates an As Needed medication from its Doses, or hints to log some', () => {
+    renderPage();
+
+    const withDoses = screen.getByRole('listitem', { name: /Medication F/ });
+    expect(within(withDoses).getByText('runs out in ~22 days (Thu 4 Mar)')).toBeInTheDocument();
+
+    const withoutDoses = screen.getByRole('listitem', { name: /Medication E/ });
+    expect(
+      within(withoutDoses).getByText('No estimate yet: log Doses to get one'),
+    ).toBeInTheDocument();
+  });
+
+  it('says so when the As Needed Doses fail to load, rather than "No estimate yet"', () => {
+    asNeededQuery = { data: undefined, error: new Error('network down') };
+
+    renderPage();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not load Run-Out Dates: network down',
+    );
+    expect(screen.queryByText(/No estimate yet/)).not.toBeInTheDocument();
   });
 
   it('shows no Run-Out Date for a supply', () => {
