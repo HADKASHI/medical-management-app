@@ -3,8 +3,10 @@ import { todayInApp } from '@/lib/time';
 import { useAuthorizations } from '@/features/authorizations/authorizations';
 import { authorizationTitle } from '@/features/authorizations/labels';
 import { RestockForm } from './RestockForm';
+import { RunOutLabel } from './RunOutLabel';
 import { useRecordRestock, useRecordStockCount } from './stockChanges';
 import type { StockItem } from './stockItems';
+import { useRunOutDates } from './useRunOutDates';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
@@ -16,6 +18,7 @@ export function StockChangesSection({ item }: { item: StockItem }) {
   const restock = useRecordRestock(item.id);
   const count = useRecordStockCount(item.id);
   const authorizations = useAuthorizations();
+  const { runOut, error: runOutError } = useRunOutDates();
   // Current Authorizations for this Stock Item, or for no Stock Item.
   const fillableUnder = (authorizations.data ?? [])
     .filter((a) => !a.archived_at && !a.renewed)
@@ -47,7 +50,13 @@ export function StockChangesSection({ item }: { item: StockItem }) {
         {negative && (
           <span className="block text-sm text-destructive">Negative: do a Stock Count</span>
         )}
+        <RunOutLabel runOut={runOut(item)} />
       </p>
+      {runOutError && item.kind === 'medication' && (
+        <Alert role="alert" variant="destructive">
+          Could not load Run-Out Dates: {runOutError.message}
+        </Alert>
+      )}
 
       <h3 className="border-t pt-4 font-semibold">Restock</h3>
       <RestockForm
