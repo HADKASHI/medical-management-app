@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { subDays } from 'date-fns';
 import type { Database } from '@/lib/database.types';
+import { AS_NEEDED_WINDOW_DAYS, type AsNeededDose } from '@/features/stock/runOutDate';
 import { getSupabase } from '@/lib/supabase';
 
 export type DoseStatus = Database['public']['Enums']['dose_status'];
@@ -15,6 +17,7 @@ export type DueDose = {
 const dueDosesKey = ['due_doses'] as const;
 const stockItemsKey = ['stock_items'] as const;
 const badgeKey = ['badge'] as const;
+const asNeededDosesKey = ['as_needed_doses'] as const;
 
 /**
  * Every pending Dose, earliest first; with `reminderId` (a Dose Reminder push),
@@ -41,7 +44,33 @@ export function useDueDoses(reminderId?: string) {
   });
 }
 
-/** Dose status and stock change together, so both caches are refreshed. */
+/**
+ * Taken As Needed Doses recent enough for the Run-Out Date, grouped by Stock
+ * Item. Reads a day extra: the Run-Out Date itself cuts the window by date.
+ */
+export function useRecentAsNeededDoses() {
+  return useQuery({
+    queryKey: asNeededDosesKey,
+    queryFn: async (): Promise<Map<string, AsNeededDose[]>> => {
+      const since = subDays(new Date(), AS_NEEDED_WINDOW_DAYS + 1).toISOString();
+      const { data, error } = await getSupabase()
+        .from('doses')
+        .select('stock_item_id, taken_at, amount')
+        .is('dose_schedule_id', null)
+        .eq('status', 'taken')
+        .gte('taken_at', since);
+      if (error) throw error;
+      const byItem = new Map<string, AsNeededDose[]>();
+      for (const { stock_item_id, taken_at, amount } of data) {
+        if (taken_at === null) continue;
+        byItem.set(stock_item_id, [...(byItem.get(stock_item_id) ?? []), { taken_at, amount }]);
+      }
+      return byItem;
+    },
+  });
+}
+
+/** Dose status, stock and As Needed use change together, so all are refreshed. */
 function useDoseMutation<TInput>(mutationFn: (input: TInput) => Promise<void>) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -51,6 +80,7 @@ function useDoseMutation<TInput>(mutationFn: (input: TInput) => Promise<void>) {
         queryClient.invalidateQueries({ queryKey: dueDosesKey }),
         queryClient.invalidateQueries({ queryKey: stockItemsKey }),
         queryClient.invalidateQueries({ queryKey: badgeKey }),
+        queryClient.invalidateQueries({ queryKey: asNeededDosesKey }),
       ]),
   });
 }
