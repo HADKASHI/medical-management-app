@@ -65,7 +65,8 @@ Not stored: worked out on every render from `quantity` and the Dose Schedule ver
 - `quantity` ≤ 0 shows **Out now**. A medication with no Dose Schedule shows **Not scheduled**. When both apply, **Out now** wins: running out matters more than a missing schedule.
 - Walk the Asia/Jerusalem calendar from today, through each day's version in force, counting only Doses due after now. Pending, missed and skipped Doses don't count, and every future Dose is assumed taken. The Run-Out Date is the day of the first Dose the remaining stock cannot fully cover, counted against zero, not `low_stock_threshold`.
 - The walk stops at 365 days and shows **more than a year**, or nothing if no Dose fell in that time.
-- For now only `daily` versions are walked ([#54](https://github.com/HADKASHI/medical-management-app/issues/54)). If the walk reaches a day on any other pattern, it shows nothing rather than a date it can't back up.
+- `daily`, `weekdays` and `every_n_days` versions are walked by the same rules as Dose generation: `every_n_days` counts from the version's `effective_from`, and no Dose due before its `created_at` counts. A future version takes over on its `effective_from`.
+- `as_needed` versions aren't estimated yet ([#56](https://github.com/HADKASHI/medical-management-app/issues/56)). If the walk reaches a day on one, it shows nothing rather than a date it can't back up.
 - Shown as "runs out today", "runs out tomorrow" or "runs out in ~N days (Mon 4 Jan)". It is red at 7 days or less, and Out now is always red.
 
 This is a deliberate exception to [ADR 0004](../adr/0004-domain-logic-in-postgres-with-outbox.md): a display-only estimate in the client that never writes data, so it can move into SQL later at little cost.

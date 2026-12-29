@@ -1,5 +1,5 @@
 import { TZDate } from '@date-fns/tz';
-import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { addDays, differenceInCalendarDays, format, getDay, parseISO } from 'date-fns';
 import type { Database } from '@/lib/database.types';
 import { APP_TIME_ZONE, todayInApp } from '@/lib/time';
 
@@ -78,7 +78,7 @@ function daysBetween(from: string, to: string): number {
 
 /**
  * The Doses a day's version in force would create, in time order, or `null`
- * when that version's pattern can't be counted yet (only daily can, for now).
+ * when that version is As Needed, which can't be counted yet.
  */
 function dosesOn(
   date: string,
@@ -89,12 +89,32 @@ function dosesOn(
     (s) => s.effective_from <= date && (s.effective_to === null || date < s.effective_to),
   );
   if (!version) return [];
-  if (version.pattern !== 'daily') return null;
+  if (version.pattern === 'as_needed') return null;
+  if (!hasDosesOn(date, version)) return [];
   return version.dose_times
     .map((t) => {
       const [h = 0, m = 0] = t.time_of_day.split(':').map(Number);
       const at = new TZDate(y, mo - 1, d, h, m, APP_TIME_ZONE);
       return { at: new Date(+at), amount: t.amount };
     })
+    .filter((due) => due.at >= new Date(version.created_at))
     .sort((a, b) => +a.at - +b.at);
+}
+
+/** Whether the version's pattern falls on this date, by the same rules as `app.generate_doses()`. */
+function hasDosesOn(date: string, version: ScheduleVersion): boolean {
+  switch (version.pattern) {
+    case 'daily':
+      return true;
+    case 'weekdays':
+      // 0 = Sunday, as in the database.
+      return version.weekdays?.includes(getDay(parseISO(date))) ?? false;
+    case 'every_n_days':
+      return (
+        version.interval_days !== null &&
+        daysBetween(version.effective_from, date) % version.interval_days === 0
+      );
+    case 'as_needed':
+      return false;
+  }
 }
