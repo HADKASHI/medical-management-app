@@ -1,18 +1,26 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScheduleVersion } from '@/features/stock/runOutDate';
 import type { StockItem } from '@/features/stock/stockItems';
 import { StockPage } from './StockPage';
 
+// By name, as the database returns them.
 const items: StockItem[] = [
   stockItem({ id: '1', name: 'Medication A', strength: '50 mg', quantity: -2.5, unit: 'pill' }),
-  stockItem({ id: '2', name: 'Supply A', kind: 'supply', quantity: 40, unit: 'strip' }),
-  stockItem({ id: '3', name: 'Medication B', archived_at: '2026-03-10T07:00:00Z' }),
+  stockItem({
+    id: '3',
+    name: 'Medication B',
+    strength: '50 mg',
+    quantity: 2,
+    archived_at: '2026-03-10T07:00:00Z',
+  }),
   stockItem({ id: '4', name: 'Medication C', quantity: 0.5 }),
   stockItem({ id: '5', name: 'Medication D', quantity: 22 }),
   stockItem({ id: '6', name: 'Medication E' }),
   stockItem({ id: '7', name: 'Medication F', quantity: 11 }),
+  stockItem({ id: '8', name: 'Medication G', quantity: 1000 }),
+  stockItem({ id: '2', name: 'Supply A', kind: 'supply', quantity: 40, unit: 'strip' }),
 ];
 
 const oncePerMorning: ScheduleVersion = {
@@ -37,6 +45,7 @@ const schedules = new Map([
   ['5', [oncePerMorning]],
   ['6', [asNeeded]],
   ['7', [asNeeded]],
+  ['8', [oncePerMorning]],
 ]);
 
 let scheduleQuery: { data?: typeof schedules; error: Error | null } = {
@@ -60,8 +69,10 @@ vi.mock('@/features/doses/dueDoses', () => ({
   useRecentAsNeededDoses: () => asNeededQuery,
 }));
 
+let stockItems = items;
+
 vi.mock('@/features/stock/stockItems', () => ({
-  useStockItems: () => ({ data: items, isPending: false, error: null }),
+  useStockItems: () => ({ data: stockItems, isPending: false, error: null }),
 }));
 
 function stockItem(overrides: Partial<StockItem>): StockItem {
@@ -81,12 +92,31 @@ function stockItem(overrides: Partial<StockItem>): StockItem {
   };
 }
 
+afterEach(() => {
+  localStorage.clear();
+  stockItems = items;
+});
+
 function renderPage() {
   render(
     <MemoryRouter>
       <StockPage />
     </MemoryRouter>,
   );
+}
+
+/** The names shown in a section, in order; undefined when the section is hidden. */
+function namesIn(section: 'Active' | 'Archived') {
+  const list = screen.queryByRole('list', { name: section });
+  return list
+    ? within(list)
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    : undefined;
+}
+
+function search(text: string) {
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: text } });
 }
 
 describe('Stock list', () => {
@@ -189,5 +219,198 @@ describe('Stock list: Run-Out Date', () => {
 
     const supply = screen.getByRole('listitem', { name: /Supply A/ });
     expect(within(supply).queryByText(/runs out|Out now|Not scheduled/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Stock list: search', () => {
+  it('finds active and Archived items by words of their name and strength, in any order', () => {
+    renderPage();
+
+    search(' 50 MED ');
+
+    expect(namesIn('Active')).toEqual(['Medication A 50 mg']);
+    expect(namesIn('Archived')).toEqual(['Medication B 50 mg']);
+  });
+
+  it('hides a section with no matches', () => {
+    renderPage();
+
+    search('supply');
+
+    expect(namesIn('Active')).toEqual(['Supply A']);
+    expect(namesIn('Archived')).toBeUndefined();
+    expect(screen.queryByRole('heading', { name: 'Archived' })).not.toBeInTheDocument();
+
+    search('medication b');
+
+    expect(namesIn('Active')).toBeUndefined();
+    expect(namesIn('Archived')).toEqual(['Medication B 50 mg']);
+  });
+});
+
+describe('Stock list: nothing matches', () => {
+  it('says so, and Clear brings the list back', () => {
+    renderPage();
+    expect(screen.queryByText('No Stock Items match.')).not.toBeInTheDocument();
+
+    search('nothing like this');
+
+    expect(screen.getByText('No Stock Items match.')).toBeInTheDocument();
+    expect(namesIn('Active')).toBeUndefined();
+    expect(namesIn('Archived')).toBeUndefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+
+    expect(screen.queryByText('No Stock Items match.')).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
+    expect(namesIn('Active')).toHaveLength(7);
+    expect(namesIn('Archived')).toHaveLength(1);
+  });
+});
+
+describe('Stock list: sort', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    // Wed 10 Feb 2027, 12:00 in Asia/Jerusalem.
+    vi.setSystemTime(new Date('2027-02-10T10:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    scheduleQuery = { data: schedules, error: null };
+  });
+
+  const byName = [
+    'Medication A 50 mg',
+    'Medication C',
+    'Medication D',
+    'Medication E',
+    'Medication F',
+    'Medication G',
+    'Supply A',
+  ];
+
+  function sortBy(value: 'name' | 'run-out') {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), { target: { value } });
+  }
+
+  it('starts by name, and by Run-Out Date puts the soonest first and items without one last', () => {
+    renderPage();
+    expect(namesIn('Active')).toEqual(byName);
+
+    sortBy('run-out');
+
+    expect(namesIn('Active')).toEqual([
+      'Medication A 50 mg', // out now
+      'Medication C', // tomorrow
+      'Medication F', // ~22 days
+      'Medication D', // ~23 days
+      'Medication G', // more than a year
+      'Medication E', // no estimate yet
+      'Supply A', // a supply has none
+    ]);
+    expect(namesIn('Archived')).toEqual(['Medication B 50 mg']);
+  });
+
+  it('remembers the sort on this device, but not the search', () => {
+    renderPage();
+    sortBy('run-out');
+    search('medication');
+
+    cleanup();
+    renderPage();
+
+    expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveValue('run-out');
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
+    expect(namesIn('Active')?.slice(0, 3)).toEqual([
+      'Medication A 50 mg',
+      'Medication C',
+      'Medication F',
+    ]);
+  });
+
+  it('stays by name while Run-Out Dates are not there', () => {
+    scheduleQuery = { data: undefined, error: null };
+    renderPage();
+
+    sortBy('run-out');
+
+    expect(namesIn('Active')).toEqual(byName);
+  });
+});
+
+describe('Stock list: filters', () => {
+  function press(name: string) {
+    fireEvent.click(screen.getByRole('button', { name }));
+  }
+
+  it('shows one Kind, in both sections', () => {
+    renderPage();
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+
+    press('Supplies');
+
+    expect(screen.getByRole('button', { name: 'Supplies' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(namesIn('Active')).toEqual(['Supply A']);
+    expect(namesIn('Archived')).toBeUndefined();
+
+    press('Medications');
+
+    expect(namesIn('Active')).toHaveLength(6);
+    expect(namesIn('Active')).not.toContain('Supply A');
+    expect(namesIn('Archived')).toEqual(['Medication B 50 mg']);
+
+    press('All');
+
+    expect(namesIn('Active')).toHaveLength(7);
+  });
+
+  it('shows only Low Stock items: negative ones too, Archived ones never', () => {
+    renderPage();
+
+    press('Low Stock');
+
+    expect(namesIn('Active')).toEqual(['Medication A 50 mg', 'Medication C']);
+    expect(namesIn('Archived')).toBeUndefined();
+
+    press('Low Stock');
+
+    expect(namesIn('Active')).toHaveLength(7);
+  });
+
+  it('combines with the search, and Clear resets everything but the sort', () => {
+    renderPage();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), {
+      target: { value: 'run-out' },
+    });
+    press('Low Stock');
+    press('Medications');
+    search('50 mg');
+    expect(namesIn('Active')).toEqual(['Medication A 50 mg']);
+
+    press('Supplies');
+    expect(screen.getByText('No Stock Items match.')).toBeInTheDocument();
+    press('Clear');
+
+    expect(namesIn('Active')).toHaveLength(7);
+    expect(namesIn('Archived')).toHaveLength(1);
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveValue('run-out');
+  });
+});
+
+describe('Stock list: no Stock Items', () => {
+  it('has nothing to search, sort or filter', () => {
+    stockItems = [];
+    renderPage();
+
+    expect(screen.getByText('No Stock Items yet.')).toBeInTheDocument();
+    expect(screen.queryByText('No Stock Items match.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

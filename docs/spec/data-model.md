@@ -73,6 +73,16 @@ Not stored: worked out on every render from `quantity`, the Dose Schedule versio
 
 This is a deliberate exception to [ADR 0004](../adr/0004-domain-logic-in-postgres-with-outbox.md): a display-only estimate in the client that never writes data, so it can move into SQL later at little cost.
 
+### Stock list search, sort and filters
+
+The list loads every Stock Item, so all of this runs in the client with no query of its own (part of [#50](https://github.com/HADKASHI/medical-management-app/issues/50)).
+
+- **Search** matches name and strength, ignoring case: every word typed must appear somewhere in them, in any order.
+- **Filters:** Kind (All, Medications or Supplies) and Low Stock on or off. Low Stock uses the rule of the [Low Stock Alert](alert-rules.md#low-stock-alert), so negative quantities count and Archived items never do.
+- An item shows only if it meets the search and both filters. Active and Archived items stay in separate sections, and a section with no matches is hidden. When nothing matches, **Clear** resets the search and filters but not the sort.
+- **Sort** is by name (the default) or by Run-Out Date: Out now, then soonest first, then more than a year, then items without an estimate, supplies included. Ties go by name. While Run-Out Dates are loading, or if they fail to load, the list stays by name. Archived items are always by name.
+- The sort is remembered on the device (`localStorage`). The search and filters are not: they reset on leaving the page, so no item seems to be missing later. Search text is never put in the URL, which would leave medication names in the browser history.
+
 ## Dosing
 
 ### `dose_schedules`

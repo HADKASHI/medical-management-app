@@ -1,8 +1,18 @@
-import { Package, Pill, Plus } from 'lucide-react';
+import { Package, Pill, Plus, SearchX } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import type { RunOut } from '@/features/stock/runOutDate';
 import { RunOutLabel } from '@/features/stock/RunOutLabel';
 import { useStockItems, type StockItem } from '@/features/stock/stockItems';
+import {
+  isLowStock,
+  matchesFilter,
+  NO_FILTER,
+  sortStockItems,
+  stockItemTitle,
+} from '@/features/stock/stockListView';
+import { StockListControls } from '@/features/stock/StockListControls';
+import { useStockSort } from '@/features/stock/useStockSort';
 import { useRunOutDates, type RunOutFor } from '@/features/stock/useRunOutDates';
 import { Alert } from '@/components/ui/alert';
 import { EmptyState, Loading, Page } from '@/components/Page';
@@ -20,9 +30,17 @@ import {
 
 export function StockPage() {
   const { data, isPending, error } = useStockItems();
-  const active = data?.filter((item) => !item.archived_at) ?? [];
-  const archived = data?.filter((item) => item.archived_at) ?? [];
+  const [filter, setFilter] = useState(NO_FILTER);
+  const [sort, setSort] = useStockSort();
+  const matching = data?.filter((item) => matchesFilter(item, filter)) ?? [];
+  const nothingMatches = data !== undefined && data.length > 0 && matching.length === 0;
+  const archived = matching.filter((item) => item.archived_at);
   const { runOut, error: runOutError } = useRunOutDates();
+  const active = sortStockItems(
+    matching.filter((item) => !item.archived_at),
+    sort,
+    runOut,
+  );
 
   return (
     <Page
@@ -42,15 +60,31 @@ export function StockPage() {
           {error.message}
         </Alert>
       )}
-      {data && active.length === 0 && (
+      {data && data.length > 0 && (
+        <StockListControls
+          filter={filter}
+          onFilterChange={setFilter}
+          sort={sort}
+          onSortChange={setSort}
+        />
+      )}
+      {data?.every((item) => item.archived_at) && !nothingMatches && (
         <EmptyState icon={<Package aria-hidden />}>No Stock Items yet.</EmptyState>
+      )}
+      {nothingMatches && (
+        <>
+          <EmptyState icon={<SearchX aria-hidden />}>No Stock Items match.</EmptyState>
+          <Button variant="outline" className="w-full" onClick={() => setFilter(NO_FILTER)}>
+            Clear
+          </Button>
+        </>
       )}
       {runOutError && (
         <Alert role="alert" variant="destructive">
           Could not load Run-Out Dates: {runOutError.message}
         </Alert>
       )}
-      <StockList label="Active" items={active} runOut={runOut} />
+      {active.length > 0 && <StockList label="Active" items={active} runOut={runOut} />}
       {archived.length > 0 && (
         <section className="space-y-2">
           <h2 className={groupTitleClass}>Archived</h2>
@@ -80,9 +114,9 @@ function StockList({
 }
 
 function StockRow({ item, runOut }: { item: StockItem; runOut?: RunOut }) {
-  const title = item.strength ? `${item.name} ${item.strength}` : item.name;
+  const title = stockItemTitle(item);
   const negative = item.quantity < 0;
-  const low = !negative && !item.archived_at && item.quantity <= item.low_stock_threshold;
+  const low = !negative && isLowStock(item);
   return (
     <li aria-label={title} className={rowClass}>
       <RowIcon
