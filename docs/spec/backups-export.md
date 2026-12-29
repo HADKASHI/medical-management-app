@@ -40,7 +40,14 @@ The workflow uses `supabase db dump --db-url "$SUPABASE_DB_URL"` through the **s
 3. their data (`--data-only --use-copy -s public,app`),
 4. the owner's **`auth.users` row**, so the data can be restored under the same user id that RLS checks (`auth.uid()`). It is written by `psql` as an insert of the columns the target's `auth.users` has, so it loads into any Supabase Auth version; a data dump of the `auth` schema would also carry sessions and TOTP factors.
 
-All four are concatenated and gzipped into one file. Infrastructure tables (outbox, heartbeat, push subscriptions) are included, because leaving them out costs more effort than including them. **TOTP factors (`auth.mfa_factors`) are not included**: after a restore, the owner enrolls TOTP again. There is no Supabase Storage to back up, because the data model has no files.
+It also carries what a restore needs and `supabase db dump` leaves out:
+
+- the **applied migration versions**, as a comment on the first line;
+- the **permissions**. A new Supabase project grants everything created in `public` to the API roles, and a dump only adds grants, so the dump first takes those default grants away and then sets who may run each function. Without this, a restore would undo the `revoke`s in the migrations and, for example, let anyone with the public key call `claim_outbox()`.
+
+The **pg_cron job is not in the dump** (it lives in the `cron` schema), and `app.sender_config` **is**, still pointing at the project the dump came from. The runbook handles both.
+
+Everything is concatenated and gzipped into one file. Infrastructure tables (outbox, heartbeat, push subscriptions) are included, because leaving them out costs more effort than including them. **TOTP factors (`auth.mfa_factors`) are not included**: after a restore, the owner enrolls TOTP again. There is no Supabase Storage to back up, because the data model has no files.
 
 ### Encryption
 
@@ -58,7 +65,7 @@ The backups repo holds one Actions secret, **`SUPABASE_DB_URL`**: the `postgres`
 
 ### Restore check on every run
 
-Before committing, the job starts a **throwaway Postgres service container** (same major version as the project), loads the plaintext dump into it, and compares row counts of the domain tables with the live database. If the load or the counts fail, the job fails, and nothing is committed or recorded. The container is gone when the job ends. This is the one CI exception in [privacy-security.md](privacy-security.md#production-data-stays-in-production); it adds no exposure, because the runner already holds the plaintext dump.
+Before committing, the job starts a **throwaway Postgres service container** (same major version as the project), loads the plaintext dump into it, and compares the row counts of the `public` tables, and what the API roles may do with each table and function, with the live database. If the load or a comparison fails, the job fails, and nothing is committed or recorded. The container is gone when the job ends. This is the one CI exception in [privacy-security.md](privacy-security.md#production-data-stays-in-production); it adds no exposure, because the runner already holds the plaintext dump.
 
 ## Noticing a failure
 
@@ -67,21 +74,57 @@ Before committing, the job starts a **throwaway Postgres service container** (sa
 
 ## Restore runbook
 
-Used after losing the project (accidental deletion, a long pause, or corruption) and in the drills below.
+Used after losing the project (accidental deletion, a long pause, or corruption) and in the drills below. It needs `git`, Node 24 with `pnpm`, `psql` and **age 1.3 or newer**, but not Docker. Run the commands from a clone of this repo's `main` after `pnpm install`.
 
-1. Create a new Supabase Free project in **Frankfurt (`eu-central-1`)**.
-2. Pull the latest dump from the backups repo and decrypt it locally: `age -d -i <private key> YYYY-MM-DD.sql.age | gunzip > restore.sql`.
-3. Load it with `psql` through the new project's session pooler. It holds roles, schema and data as of that day, and the owner's `auth.users` row goes in with its original id.
-4. Mark the migrations up to that day as applied (`supabase migration repair --status applied`), then `supabase db push` any newer ones from `main`.
-5. Sign in, **enroll TOTP again** (both factors), and turn off public sign-ups.
-6. Point the app at the new project: frontend env vars, Edge Function secrets, the keepalive Worker's secrets, `SUPABASE_DB_URL` in the backups repo, and the GitHub Actions secrets in this repo. Redeploy the functions and the pg_cron jobs.
+On Windows, use **Git Bash**, not PowerShell or Command Prompt. `psql` comes with the PostgreSQL installer ("Command Line Tools" is enough); if it isn't found, add its folder with `export PATH="$PATH:/c/Program Files/PostgreSQL/17/bin"`.
+
+1. Create a new Supabase Free project in **Frankfurt (`eu-central-1`)**, with the same Postgres major version as the old one and a database password of **letters and digits only** (it goes into a URL). Copy its **session pooler** connection string (Connect → Session pooler, port 5432), then:
+
+   ```sh
+   read -rs DB && export DB   # paste the connection string, with the password in it
+   ```
+
+2. Pull the latest dump from the backups repo and decrypt it. `-i -` reads the private key from the terminal, so it is never saved to a file: paste the `AGE-SECRET-KEY-PQ-1…` line, press Enter, then Ctrl-D.
+
+   ```sh
+   age -d -i - YYYY-MM-DD.sql.age > restore.sql.gz && gunzip restore.sql.gz
+   head -1 restore.sql        # must start with "-- migrations applied:"
+   ```
+
+   Stop if that line is missing: an empty file would "load" without an error, and a dump from before that line was added restores with [too many permissions](#contents).
+
+3. Load it. It holds roles, schema, permissions and data as of that day, and the owner's `auth.users` row goes in with its original id. It is one transaction, so a failure leaves nothing behind.
+
+   ```sh
+   psql "$DB" -X -q -o /dev/null -v ON_ERROR_STOP=1 --single-transaction -f restore.sql && echo LOADED
+   psql "$DB" -c "delete from app.sender_config"
+   ```
+
+   The second command stops the new project from calling the old one's `send-outbox`.
+
+4. Mark the migrations **listed in the dump** as applied, then push any newer ones. Don't go by the dates in the file names: a migration can be deployed after that day's dump.
+
+   ```sh
+   pnpm supabase migration repair --db-url "$DB" --status applied $(head -1 restore.sql | tr -d '\r' | sed 's/.*: //')
+   pnpm supabase db push --db-url "$DB"
+   ```
+
+5. Turn off public sign-ups (Authentication → Sign In / Providers), sign in with the usual email and password, and **enroll TOTP again** (both factors).
+6. Point the app at the new project: frontend env vars, Edge Function secrets, the keepalive Worker's secrets, `SUPABASE_DB_URL` in the backups repo, and the GitHub Actions secrets in this repo. Redeploy the functions. Then, in the SQL editor, set the sender and start the per-minute job, which the dump doesn't include:
+
+   ```sql
+   insert into app.sender_config (url, auth_header) values
+     ('https://<project-ref>.supabase.co/functions/v1/send-outbox', 'Bearer <SEND_OUTBOX_TOKEN>');
+   select cron.schedule('app-tick', '* * * * *', 'select app.tick()');
+   ```
+
 7. Each device signs in again and subscribes to push again.
-8. Delete `restore.sql` and any local copy of the decrypted data.
+8. Delete `restore.sql` and any local copy of the decrypted data. Empty the Recycle Bin or Trash if they went there.
 
 ### Drills
 
 - **Every run:** the automated restore check above.
-- **Full manual drill** of the runbook into a fresh Supabase project: once at **go-live**, then **once a year**. Delete the drill project afterwards.
+- **Full manual drill** of the runbook into a fresh Supabase project: once at **go-live**, then **once a year**. It covers steps 1–5 and 8; **skip steps 6 and 7**, so the drill project never sends pushes or invites. To sign in, run the app locally with the drill project's URL and publishable key in `.env.local`. Delete the drill project, `restore.sql` and `.env.local` afterwards.
 
 ## Data Export
 
