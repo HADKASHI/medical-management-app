@@ -42,18 +42,75 @@ describe('Run-Out Date: daily schedule', () => {
     expect(result).toMatchObject({ kind: 'date', date: '2027-02-11' });
   });
 
-  it('shows nothing once the walk reaches a version that is not daily', () => {
-    // Daily until Mon 15 Feb, then on weekdays only: a pattern this walk cannot count yet.
+  it('shows nothing once the walk reaches an As Needed version', () => {
+    // Daily until Mon 15 Feb, then As Needed: a pattern this walk cannot count yet.
     const now = daily([['08:00:00', 1]], { effective_to: '2027-02-15' });
-    const fromNextWeek = daily([['08:00:00', 1]], {
-      pattern: 'weekdays',
-      weekdays: [1, 2, 3, 4, 5],
-      effective_from: '2027-02-15',
-    });
+    const fromNextWeek = daily([], { pattern: 'as_needed', effective_from: '2027-02-15' });
 
     const result = runOutDate(medication({ quantity: 30 }), [now, fromNextWeek], NOW);
 
     expect(result).toEqual({ kind: 'none', label: null, red: false });
+  });
+});
+
+describe('Run-Out Date: weekdays schedule', () => {
+  it('counts only the scheduled weekdays as use', () => {
+    // Sundays and Wednesdays: 2 pills cover Sun 14 and Wed 17 Feb, not Sun 21 Feb.
+    const sundaysAndWednesdays = daily([['08:00:00', 1]], {
+      pattern: 'weekdays',
+      weekdays: [0, 3],
+    });
+
+    const result = runOutDate(medication({ quantity: 2 }), [sundaysAndWednesdays], NOW);
+
+    expect(result).toMatchObject({ kind: 'date', date: '2027-02-21', daysLeft: 11 });
+  });
+});
+
+describe('Run-Out Date: every-N-days schedule', () => {
+  it("counts use every N days from the version's effective-from, not from today", () => {
+    // Every 3 days from Mon 8 Feb: next on Thu 11, Sun 14 and Wed 17 Feb.
+    const everyThirdDay = daily([['08:00:00', 1]], {
+      pattern: 'every_n_days',
+      interval_days: 3,
+      effective_from: '2027-02-08',
+    });
+
+    const result = runOutDate(medication({ quantity: 2 }), [everyThirdDay], NOW);
+
+    expect(result).toMatchObject({ kind: 'date', date: '2027-02-17', daysLeft: 7 });
+  });
+});
+
+describe('Run-Out Date: schedule versions', () => {
+  it('switches to a future version on its effective-from, the day the previous one ends', () => {
+    // 1 a day on 11, 12 and 13 Feb, then 2 every other day from Sun 14 Feb.
+    // 6 pills: 3 left on the 14th, 1 left on the 16th, when 2 are due.
+    const untilThe14th = daily([['08:00:00', 1]], { effective_to: '2027-02-14' });
+    const fromThe14th = daily([['08:00:00', 2]], {
+      pattern: 'every_n_days',
+      interval_days: 2,
+      effective_from: '2027-02-14',
+    });
+
+    const result = runOutDate(medication({ quantity: 6 }), [untilThe14th, fromThe14th], NOW);
+
+    expect(result).toMatchObject({ kind: 'date', date: '2027-02-16', daysLeft: 6 });
+  });
+
+  it('counts no Dose due before a version saved earlier today', () => {
+    // Saved at 09:00 today: 1 pill covers tonight's Dose, not tomorrow morning's.
+    const savedThisMorning = daily(
+      [
+        ['08:00:00', 1],
+        ['20:00:00', 1],
+      ],
+      { effective_from: '2027-02-10', created_at: '2027-02-10T07:00:00Z' },
+    );
+
+    const result = runOutDate(medication({ quantity: 1 }), [savedThisMorning], NOW);
+
+    expect(result).toMatchObject({ kind: 'date', date: '2027-02-11' });
   });
 });
 
