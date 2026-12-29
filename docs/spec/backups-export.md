@@ -76,6 +76,8 @@ Before committing, the job starts a **throwaway Postgres service container** (sa
 
 Used after losing the project (accidental deletion, a long pause, or corruption) and in the drills below. It needs `git`, Node 24 with `pnpm`, `psql` and **age 1.3 or newer**, but not Docker. Run the commands from a clone of this repo's `main` after `pnpm install`.
 
+On Windows, use **Git Bash**, not PowerShell or Command Prompt. `psql` comes with the PostgreSQL installer ("Command Line Tools" is enough); if it isn't found, add its folder with `export PATH="$PATH:/c/Program Files/PostgreSQL/17/bin"`.
+
 1. Create a new Supabase Free project in **Frankfurt (`eu-central-1`)**, with the same Postgres major version as the old one and a database password of **letters and digits only** (it goes into a URL). Copy its **session pooler** connection string (Connect → Session pooler, port 5432), then:
 
    ```sh
@@ -103,7 +105,7 @@ Used after losing the project (accidental deletion, a long pause, or corruption)
 4. Mark the migrations **listed in the dump** as applied, then push any newer ones. Don't go by the dates in the file names: a migration can be deployed after that day's dump.
 
    ```sh
-   pnpm supabase migration repair --db-url "$DB" --status applied $(head -1 restore.sql | sed 's/.*: //')
+   pnpm supabase migration repair --db-url "$DB" --status applied $(head -1 restore.sql | tr -d '\r' | sed 's/.*: //')
    pnpm supabase db push --db-url "$DB"
    ```
 
@@ -117,7 +119,7 @@ Used after losing the project (accidental deletion, a long pause, or corruption)
    ```
 
 7. Each device signs in again and subscribes to push again.
-8. Delete `restore.sql` and any local copy of the decrypted data.
+8. Delete `restore.sql` and any local copy of the decrypted data. Empty the Recycle Bin or Trash if they went there.
 
 ### Drills
 
