@@ -61,6 +61,7 @@ A Stock Item is created with `create_stock_item()` and edited with `update_stock
 
 Not stored: worked out on every render from `quantity` and the Dose Schedule versions not yet ended ([#53](https://github.com/HADKASHI/medical-management-app/issues/53)). Future Doses don't exist as rows (Doses are generated only once due), so the estimate walks the schedule itself.
 
+- Shown on the stock list row and under the quantity on the Stock Item page.
 - Only unarchived medications get one. A supply or an Archived item shows nothing.
 - `quantity` ≤ 0 shows **Out now**. A medication with no Dose Schedule shows **Not scheduled**. When both apply, **Out now** wins: running out matters more than a missing schedule.
 - Walk the Asia/Jerusalem calendar from today, through each day's version in force, counting only Doses due after now. Pending, missed and skipped Doses don't count, and every future Dose is assumed taken. The Run-Out Date is the day of the first Dose the remaining stock cannot fully cover, counted against zero, not `low_stock_threshold`.

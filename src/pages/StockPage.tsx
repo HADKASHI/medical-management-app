@@ -1,9 +1,9 @@
 import { Package, Pill, Plus } from 'lucide-react';
 import { Link } from 'react-router';
-import { useDoseScheduleVersions } from '@/features/doses/doseSchedules';
-import { runOutDate, type RunOut } from '@/features/stock/runOutDate';
+import type { RunOut } from '@/features/stock/runOutDate';
+import { RunOutLabel } from '@/features/stock/RunOutLabel';
 import { useStockItems, type StockItem } from '@/features/stock/stockItems';
-import { useNow } from '@/lib/useNow';
+import { useRunOutDates, type RunOutFor } from '@/features/stock/useRunOutDates';
 import { Alert } from '@/components/ui/alert';
 import { EmptyState, Loading, Page } from '@/components/Page';
 import { Badge } from '@/components/ui/badge';
@@ -61,21 +61,6 @@ export function StockPage() {
   );
 }
 
-type RunOutFor = (item: StockItem) => RunOut | undefined;
-
-/**
- * Each item's Run-Out Date, against one clock for the whole page. `runOut`
- * gives undefined while the Dose Schedules load or if loading them failed.
- */
-function useRunOutDates(): { runOut: RunOutFor; error: Error | null } {
-  const { data: schedules, error } = useDoseScheduleVersions();
-  const now = useNow();
-  return {
-    runOut: (item) => schedules && runOutDate(item, schedules.get(item.id) ?? [], now),
-    error,
-  };
-}
-
 function StockList({
   label,
   items,
@@ -123,14 +108,7 @@ function StockRow({ item, runOut }: { item: StockItem; runOut?: RunOut }) {
             Low Stock
           </Badge>
         )}
-        {runOut?.label && (
-          <span
-            data-red={runOut.red}
-            className={`block text-sm ${runOut.red ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}
-          >
-            {runOut.label}
-          </span>
-        )}
+        <RunOutLabel runOut={runOut} />
       </span>
       <span
         className={
