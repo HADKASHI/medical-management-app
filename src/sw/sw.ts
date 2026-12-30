@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 // The app's service worker (stack.md#frontend), built by vite-plugin-pwa in
 // injectManifest mode to /sw.js. It precaches the app shell so the app opens
-// offline (read-only), serves index.html for every in-app navigation, and
+// offline, serves index.html for every in-app navigation, and
 // holds the push handlers.
 import { clientsClaim } from 'workbox-core';
 import {

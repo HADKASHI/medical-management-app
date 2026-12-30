@@ -62,7 +62,7 @@ The goal: adding a unit or integration test means **dropping one file in a known
   2. a due Dose (made by `app.tick()` at a set `app.now`) is taken from Due Doses, and stock goes down;
   3. a Restock in packs raises stock and clears a Low Stock Alert;
   4. creating an Appointment shows it and leaves an invite row in the outbox;
-  5. with offline Dose logging: a Dose taken offline waits, survives a reload, and is sent once the connection returns, lowering stock once.
+  5. a Dose taken offline waits, survives a reload, and is sent once the connection returns, lowering stock once.
 - Add a flow when a bug escapes that only a whole-flow test would have caught, not to cover every screen.
 
 ## Test-first workflow
@@ -88,5 +88,5 @@ Run on the owner's iPhone before the first release and after changes to push, th
 - [ ] Enable notifications from a tap; Settings → "Send test notification" arrives.
 - [ ] A real Dose Reminder arrives on time; tapping it opens Due Doses; Taken reduces stock.
 - [ ] The Home Screen badge shows pending Doses plus Alerts.
-- [ ] With offline Dose logging: in airplane mode for over an hour, the app still opens; a Dose that came due meanwhile can be taken; back online, it is sent with the time it was tapped.
+- [ ] In airplane mode for over an hour, the app still opens; a Dose that came due meanwhile can be taken; back online, it is sent with the time it was tapped.
 - [ ] A new Appointment's invite lands on the work calendar; editing its time or a Travel Buffer moves the event (no duplicate); editing only its notes changes nothing; cancelling it, deleting it or turning "send to work calendar" off removes the event; turning it back on adds it again.

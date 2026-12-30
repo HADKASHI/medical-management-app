@@ -1,45 +1,57 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
-import type { DueDose } from '@/features/doses/dueDoses';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Answer, AnswerMessage } from '@/features/doses/answerQueue';
+import type { ListedDose } from '@/features/doses/dueDoses';
 import { DueDosesPage } from './DueDosesPage';
 
-const doses: DueDose[] = [
-  dueDose({ id: 'd1', due_at: '2026-01-05T06:00:00Z', name: 'Medication A', amount: 1 }),
-  dueDose({ id: 'd2', due_at: '2026-01-05T06:00:00Z', name: 'Medication B', amount: 2 }),
-];
-
-// The push "r1" was about Medication B only.
-const pushDoses: Record<string, DueDose[]> = { r1: [doses[1]!] };
-
-const takeDoses = vi.fn();
-const setDoseStatus = vi.fn();
 const snoozeDose = vi.fn();
+const answerDoses = vi.fn(async () => {});
+const undo = vi.fn(async () => true);
+const dismiss = vi.fn(async () => {});
+let list: ListedDose[];
+let reminderDoseIds: string[] | undefined;
+let answers: { waiting: Answer[]; unsent: Answer[]; messages: AnswerMessage[] };
 
-vi.mock('@/features/doses/dueDoses', () => ({
-  useDueDoses: (reminderId?: string) => ({
-    data: reminderId ? (pushDoses[reminderId] ?? []) : doses,
-    isPending: false,
-    error: null,
-  }),
-  useTakeDoses: () => ({ mutate: takeDoses, isPending: false, error: null }),
-  useSetDoseStatus: () => ({ mutate: setDoseStatus, isPending: false, error: null }),
+vi.mock('@/features/doses/dueDoses', async (original) => ({
+  ...(await original<object>()),
+  useDoseList: () => ({ data: list, isPending: false, error: null }),
+  useReminderDoseIds: () => ({ data: reminderDoseIds }),
   useSnoozeDose: () => ({ mutate: snoozeDose, isPending: false, error: null }),
 }));
+vi.mock('@/features/doses/answers', () => ({
+  useAnswers: () => answers,
+  answerDoses: (...args: unknown[]) => answerDoses(...(args as [])),
+  answerQueue: {
+    undo: (...args: unknown[]) => undo(...(args as [])),
+    dismiss: (...args: unknown[]) => dismiss(...(args as [])),
+  },
+}));
 
-function dueDose({
-  id,
-  due_at,
+const dose = (id: string, name: string, fields: Partial<ListedDose> = {}): ListedDose => ({
+  dose_id: id,
+  dose_schedule_id: `s-${id}`,
+  due_at: '2026-01-05T06:00:00Z',
+  window_ends_at: '2026-01-06T06:00:00Z',
+  amount: 1,
+  stock_item_id: `i-${id}`,
   name,
-  amount,
-}: {
-  id: string;
-  due_at: string;
-  name: string;
-  amount: number;
-}): DueDose {
-  return { id, due_at, amount, stock_item: { name, strength: null, unit: 'pill' } };
-}
+  strength: null,
+  unit: 'pill',
+  ...fields,
+});
+const answer = (id: string, fields: Partial<Answer> = {}): Answer => ({
+  id,
+  ownerId: 'owner',
+  status: 'taken',
+  tappedAt: '2026-01-05T06:02:00Z',
+  dose: { doseScheduleId: 's-d1', dueAt: '2026-01-05T06:00:00Z' },
+  stockItemId: 'i-d1',
+  title: 'Medication A',
+  unit: 'pill',
+  amount: 1,
+  ...fields,
+});
 
 function renderPage(path = '/due-doses') {
   render(
@@ -48,58 +60,113 @@ function renderPage(path = '/due-doses') {
     </MemoryRouter>,
   );
 }
+const listed = () =>
+  within(screen.getByRole('list', { name: 'Pending Doses' }))
+    .getAllByRole('listitem')
+    .map((li) => li.getAttribute('aria-label'));
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-05T06:05:00Z') });
+  list = [dose('d1', 'Medication A'), dose('d2', 'Medication B', { amount: 2 })];
+  reminderDoseIds = undefined;
+  answers = { waiting: [], unsent: [], messages: [] };
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
 
 describe('Due Doses', () => {
-  it('All taken calls the RPC with every pending Dose', () => {
+  it('All taken answers every pending Dose', async () => {
     renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'All taken' }));
 
-    expect(takeDoses).toHaveBeenCalledWith(['d1', 'd2'], expect.anything());
+    expect(answerDoses).toHaveBeenCalledWith(list, 'taken');
+    expect(await screen.findByRole('status')).toHaveTextContent('All taken.');
   });
 
-  it('takes or skips one Dose', () => {
+  it('takes or skips one Dose', async () => {
     renderPage();
 
     const second = screen.getByRole('listitem', { name: /Medication B/ });
     expect(within(second).getByText('2 pill')).toBeInTheDocument();
     fireEvent.click(within(second).getByRole('button', { name: 'Taken' }));
-    expect(setDoseStatus).toHaveBeenLastCalledWith(
-      { doseId: 'd2', status: 'taken' },
-      expect.anything(),
-    );
+    expect(answerDoses).toHaveBeenLastCalledWith([list[1]], 'taken');
+    expect(await screen.findByRole('status')).toHaveTextContent('Medication B taken.');
 
     fireEvent.click(within(second).getByRole('button', { name: 'Skip' }));
-    expect(setDoseStatus).toHaveBeenLastCalledWith(
-      { doseId: 'd2', status: 'skipped' },
-      expect.anything(),
-    );
+    expect(answerDoses).toHaveBeenLastCalledWith([list[1]], 'skipped');
+  });
+
+  it('says so when the Answer could not be saved on the device', async () => {
+    answerDoses.mockRejectedValueOnce(new Error('disk full'));
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'All taken' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('disk full');
   });
 
   it("lists only that push's still-pending Doses when opened from a Reminder", () => {
+    reminderDoseIds = ['d2'];
     renderPage('/due-doses?reminder=r1');
 
-    const list = screen.getByRole('list', { name: 'Pending Doses' });
-    expect(
-      within(list)
-        .getAllByRole('listitem')
-        .map((li) => li.getAttribute('aria-label')),
-    ).toEqual(['Medication B']);
-
+    expect(listed()).toEqual(['Medication B']);
     fireEvent.click(screen.getByRole('button', { name: 'All taken' }));
-    expect(takeDoses).toHaveBeenLastCalledWith(['d2'], expect.anything());
+    expect(answerDoses).toHaveBeenLastCalledWith([list[1]], 'taken');
     expect(screen.getByRole('link', { name: 'All due Doses' })).toHaveAttribute(
       'href',
       '/due-doses',
     );
   });
 
-  it('snoozes one Dose', () => {
+  it('lists every due Dose for a Reminder whose Doses are not saved, offline', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    renderPage('/due-doses?reminder=r1');
+
+    expect(listed()).toEqual(['Medication A', 'Medication B']);
+  });
+
+  it('snoozes one Dose, but not offline or before the server has it', () => {
+    list = [list[0]!, dose('d2', 'Medication B', { dose_id: null })];
     renderPage();
 
-    const first = screen.getByRole('listitem', { name: /Medication A/ });
-    fireEvent.click(within(first).getByRole('button', { name: 'Snooze' }));
-
+    const button = (name: RegExp) =>
+      within(screen.getByRole('listitem', { name })).getByRole('button', { name: 'Snooze' });
+    fireEvent.click(button(/Medication A/));
     expect(snoozeDose).toHaveBeenCalledWith('d1', expect.anything());
+    expect(button(/Medication B/)).toBeDisabled();
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    fireEvent(window, new Event('offline'));
+    expect(button(/Medication A/)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'All taken' })).toBeEnabled();
+  });
+
+  it('shows an answered Dose as waiting to send, with Undo until sending starts', () => {
+    const waiting = [answer('a'), answer('b', { title: 'Medication C', attempted: true })];
+    answers = { waiting, unsent: waiting, messages: [] };
+    renderPage();
+
+    expect(listed()).toEqual(['Medication B']);
+    const section = screen.getByRole('list', { name: 'Waiting to send' });
+    expect(within(section).getByText('Medication A, taken 08:02')).toBeInTheDocument();
+    expect(within(section).getByText('Medication C, taken 08:02')).toBeInTheDocument();
+    const undoButtons = within(section).getAllByRole('button', { name: /Undo/ });
+    expect(undoButtons).toHaveLength(1);
+    fireEvent.click(undoButtons[0]!);
+    expect(undo).toHaveBeenCalledWith('a');
+  });
+
+  it('shows what needs attention until the owner taps OK', async () => {
+    answers.messages = [{ answer: answer('a'), result: { outcome: 'refused', reason: 'no_dose' } }];
+    renderPage();
+
+    const section = screen.getByRole('list', { name: 'Needs your attention' });
+    expect(section).toHaveTextContent('Medication A, taken 08:02, was not saved');
+    fireEvent.click(within(section).getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(dismiss).toHaveBeenCalledWith('a'));
   });
 });

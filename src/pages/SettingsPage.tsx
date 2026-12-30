@@ -1,6 +1,5 @@
-import { useState } from 'react';
-import { LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router';
+import { answerQueue } from '@/features/doses/answers';
 import { BackupSection } from '@/features/backups/BackupSection';
 import { NotificationsSection } from '@/features/push/NotificationsSection';
 import { browserPushCleanup } from '@/features/push/pushQueries';
@@ -13,38 +12,29 @@ import {
   useSaveWorkCalendarEmail,
   useSettings,
 } from '@/features/settings/settings';
+import { SessionSection } from '@/features/settings/SessionSection';
 import { WorkCalendarForm } from '@/features/settings/WorkCalendarForm';
 import { queryCachePersister, queryClient } from '@/lib/queryClient';
 import { signOut } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
-import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { Loading, Page, Section } from '@/components/Page';
 
 export function SettingsPage() {
   const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function handleSignOut(everywhere: boolean) {
-    setBusy(true);
-    setError(null);
-    try {
-      await signOut(
-        {
-          auth: getSupabase().auth,
-          queryClient,
-          persister: queryCachePersister,
-          push: browserPushCleanup,
-        },
-        { everywhere },
-      );
-      navigate('/sign-in', { replace: true });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Sign-out failed');
-    } finally {
-      setBusy(false);
-    }
+    await signOut(
+      {
+        auth: getSupabase().auth,
+        queryClient,
+        persister: queryCachePersister,
+        push: browserPushCleanup,
+        answers: answerQueue,
+      },
+      { everywhere },
+    );
+    navigate('/sign-in', { replace: true });
   }
 
   return (
@@ -55,22 +45,7 @@ export function SettingsPage() {
       <WorkCalendarSection />
       <BackupAuthenticator />
       <BackupSection />
-      <Section title="Session">
-        <div className="grid gap-2">
-          <Button variant="outline" disabled={busy} onClick={() => handleSignOut(false)}>
-            <LogOut aria-hidden />
-            Sign out
-          </Button>
-          <Button variant="destructive-outline" disabled={busy} onClick={() => handleSignOut(true)}>
-            Sign out everywhere
-          </Button>
-        </div>
-        {error && (
-          <Alert role="alert" variant="destructive">
-            {error}
-          </Alert>
-        )}
-      </Section>
+      <SessionSection onSignOut={handleSignOut} />
     </Page>
   );
 }

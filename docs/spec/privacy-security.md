@@ -25,7 +25,7 @@ Rules for holding the owner's medical data on a hosted service, decided in [Priv
 
 ## Offline data
 
-For [offline Dose logging](stack.md#offline-dose-logging) (not built yet; until then the saved copy is used for 1 day):
+For [offline Dose logging](stack.md#offline-dose-logging):
 
 - The device keeps the last-fetched data, the next 7 days of Doses, unsent Answers and unread messages about them. The app shows them for 7 days after the last connection.
 - They are protected by the device's passcode and encryption, not encrypted by the app.

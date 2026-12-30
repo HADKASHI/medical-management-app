@@ -73,24 +73,24 @@ flowchart LR
 
 ### Offline Dose logging
 
-Decided in [ADR 0006](../adr/0006-offline-dose-logging.md) (part of [#50](https://github.com/HADKASHI/medical-management-app/issues/50)). **Not built yet:** until it is, the app is fully read-only offline. What the server does with an Answer is in [data-model.md](data-model.md#answers).
+Decided in [ADR 0006](../adr/0006-offline-dose-logging.md) (part of [#50](https://github.com/HADKASHI/medical-management-app/issues/50)). What the server does with an Answer is in [data-model.md](data-model.md#answers).
 
 **What works.** Taken, Skip, All taken, and logging an As Needed Dose. All taken is one Answer per Dose.
 
-**Doses that come due offline.** Future Doses don't exist as rows, so while online the app keeps a server-made list of the Doses due in the next 7 days: Stock Item, Dose Schedule version, `due_at`, amount and the end of the Confirmation Window. Due Doses shows each one from its `due_at` until its window ends or it is answered. The list comes from the same SQL as Dose generation; the client never walks a schedule for this. Offline, a Dose Reminder link whose Doses aren't saved shows every due Dose.
+**Doses that come due offline.** Future Doses don't exist as rows, so while online the app keeps a server-made list (`due_doses()`) of the pending Doses and the Doses due in the next 7 days: Stock Item, Dose Schedule version, `due_at`, amount and the end of the Confirmation Window. Due Doses shows each one from its `due_at` until its window ends or it is answered. The list comes from the same SQL as Dose generation; the client never walks a schedule for this. Offline, a Dose Reminder link whose Doses aren't saved shows every due Dose.
 
 **The queue.**
 
 - Every Answer goes through it, online too. It is saved on the device before the screen shows it as recorded, and has its own IndexedDB store, so clearing or upgrading the query cache never touches it.
 - Each Answer holds a unique id made on the device, the owner's user id, the Dose (its Dose Schedule version and `due_at`) or the As Needed medication and amount, *taken* or *skipped*, and the tap time.
 - Answers are sent one at a time, in tap order, by one tab at a time: straight after a tap, when the connection returns, when the app is opened or returned to, and every minute while it is open. There is no sync button. iOS has no background sync, so nothing is sent while the app is closed.
-- An Answer is deleted only once the server accepts or refuses it. A failed connection, timeout, server error or expired login keeps it for the next try. So does a Dose the server hasn't generated yet within its due minute. Answers never expire.
+- An Answer is deleted only once the server accepts or refuses it. A failed connection, timeout, server error or expired login keeps it for the next try. A request gives up after 10 seconds. An Answer to a Dose that isn't due yet by the server's clock is also kept. If the per-minute job hasn't made a due Dose yet, the Answer makes it. Answers never expire.
 - After sending, Due Doses, stock, the badge and the upcoming list are refetched.
 
 **Screens.**
 
 - **Offline banner:** "Offline: you can still log Doses. 2 waiting to send."
-- **Waiting to send:** a list on Due Doses ("Medication A, taken 08:02"), each with **Undo** until its sending starts. A sent Answer has no Undo.
+- **Waiting to send:** a list on Due Doses ("Medication A, taken 08:02"), each with **Undo** until its sending starts: after that the server may already have it. Online, an Answer is listed only if its first try fails.
 - **Needs your attention:** messages at the top of Due Doses, with a one-line banner on every screen linking to them. Each is kept on the device that sent the Answer until the owner taps **OK**, even after the app is closed. They appear when an Answer was refused, when another device gave a different one (saying which was kept), and when a later Stock Count meant stock was not reduced.
 - **Stock:** keeps the server's number, with "1 pill waiting to be subtracted" under it. The Run-Out Date and Alerts also wait for the server. The Home Screen badge drops at once.
 - **Repeated As Needed Dose:** logging the same medication within 5 minutes of its last known Dose asks "You logged 1 pill at 08:02. Log another?" first.
@@ -122,6 +122,7 @@ Not part of the domain model; owned by the stack.
 | `push_subscriptions` | one row per installed device/browser: endpoint, keys, user agent label, created/last-success timestamps |
 | `outbox` | pending outbound messages: kind (`push` / `invite`), payload, status, attempts, last error, timestamps |
 | `heartbeat` | single row updated by the per-minute job; read by the keepalive Worker |
+| `app.dose_answers` | the result of each Answer handled, by its id, so a repeat changes nothing and returns the same result; not reachable by the client |
 | `backup_status` | single row with `last_backup_at`, set by the backup job; drives the "Backup overdue" banner ([backups-export.md](backups-export.md)) |
 
 ### Push

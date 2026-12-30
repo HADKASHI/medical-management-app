@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { EmptyState, Loading, Page } from '@/components/Page';
 import { Badge } from '@/components/ui/badge';
+import { NeedsConnection } from '@/components/OfflineGuard';
 import { Card } from '@/components/ui/card';
 
 /** Create a Stock Item (`/stock/new`) or edit and archive one (`/stock/:id`). */
@@ -30,44 +31,47 @@ export function StockItemPage() {
 
   const onSuccess = () => navigate('/stock');
 
+  // Offline, only logging an As Needed Dose works here (DoseScheduleSection).
   return (
     <Page
       title={item ? 'Edit Stock Item' : 'New Stock Item'}
       back={{ to: '/stock', label: 'Stock' }}
     >
-      {item?.archived_at && <Badge variant="secondary">Archived</Badge>}
-      <Card className="animate-rise p-4">
-        {item ? (
-          <StockItemForm
-            initial={item}
-            submitting={save.isPending}
-            onSubmit={(edit) => save.mutate({ id: item.id, input: edit }, { onSuccess })}
-          />
-        ) : (
-          <StockItemForm
-            submitting={save.isPending}
-            onSubmit={(input) => save.mutate({ input }, { onSuccess })}
-          />
+      <NeedsConnection className="space-y-4">
+        {item?.archived_at && <Badge variant="secondary">Archived</Badge>}
+        <Card className="animate-rise p-4">
+          {item ? (
+            <StockItemForm
+              initial={item}
+              submitting={save.isPending}
+              onSubmit={(edit) => save.mutate({ id: item.id, input: edit }, { onSuccess })}
+            />
+          ) : (
+            <StockItemForm
+              submitting={save.isPending}
+              onSubmit={(input) => save.mutate({ input }, { onSuccess })}
+            />
+          )}
+        </Card>
+        {item && !item.archived_at && (
+          <Button
+            variant="destructive-outline"
+            className="w-full"
+            disabled={archive.isPending}
+            onClick={() => archive.mutate(item.id, { onSuccess: () => navigate('/stock') })}
+          >
+            Archive
+          </Button>
         )}
-      </Card>
-      {item && !item.archived_at && (
-        <Button
-          variant="destructive-outline"
-          className="w-full"
-          disabled={archive.isPending}
-          onClick={() => archive.mutate(item.id, { onSuccess: () => navigate('/stock') })}
-        >
-          Archive
-        </Button>
-      )}
-      {error && (
-        <Alert role="alert" variant="destructive">
-          {error.message}
-        </Alert>
-      )}
-      {item && !item.archived_at && <StockChangesSection item={item} />}
+        {error && (
+          <Alert role="alert" variant="destructive">
+            {error.message}
+          </Alert>
+        )}
+        {item && !item.archived_at && <StockChangesSection item={item} />}
+      </NeedsConnection>
       {item && item.kind === 'medication' && !item.archived_at && (
-        <DoseScheduleSection stockItemId={item.id} />
+        <DoseScheduleSection item={item} />
       )}
     </Page>
   );

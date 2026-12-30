@@ -1,56 +1,80 @@
 import { Check, CheckCheck, CircleCheck, Clock, Pill } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { AnswerMessages, WaitingAnswers } from '@/features/doses/AnswerLists';
+import type { Answer } from '@/features/doses/answerQueue';
+import { answerDoses, useAnswers } from '@/features/doses/answers';
 import {
-  useDueDoses,
-  useSetDoseStatus,
+  dueNow,
+  useDoseList,
+  useReminderDoseIds,
   useSnoozeDose,
-  useTakeDoses,
-  type DueDose,
-  type DoseStatus,
+  type ListedDose,
 } from '@/features/doses/dueDoses';
 import { EmptyState, Loading, Page } from '@/components/Page';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { isConnectionError, useOnline } from '@/lib/connection';
 import { formatInApp } from '@/lib/time';
+import { useNow } from '@/lib/useNow';
 
 /** A Dose's due time on the owner's Israel wall clock: "Mon 5 Jan, 08:00". */
-function formatDueAt(dueAt: string | null): string {
-  if (!dueAt) return 'As Needed';
+function formatDueAt(dueAt: string): string {
   return formatInApp(dueAt, 'EEE d MMM, HH:mm');
 }
 
 /**
  * Pending Doses, each with Taken / Skip / Snooze, plus All taken. A Dose
  * Reminder opens it with `?reminder=<id>`: only that push's still-pending Doses.
+ * Taken and Skip work offline (stack.md#offline-dose-logging); Snooze moves a
+ * push the server sends, so it doesn't.
  */
 export function DueDosesPage() {
   const [searchParams] = useSearchParams();
   const reminderId = searchParams.get('reminder') ?? undefined;
-  const { data, isPending, error } = useDueDoses(reminderId);
-  const setStatus = useSetDoseStatus();
+  const { data: list, isPending, error: listError } = useDoseList();
+  const reminder = useReminderDoseIds(reminderId);
+  const { waiting } = useAnswers();
+  const online = useOnline();
+  const now = useNow();
   const snooze = useSnoozeDose();
-  const takeAll = useTakeDoses();
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<Error | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  const doses = data ?? [];
-  const busy = setStatus.isPending || takeAll.isPending || snooze.isPending;
-  const mutationError = setStatus.error ?? takeAll.error ?? snooze.error;
 
-  function change(dose: DueDose, status: DoseStatus) {
+  const reminded = reminder.data;
+  // Which Doses a push was about may not be saved on the device: show them all.
+  const loadingReminder = reminderId !== undefined && !reminded && online && !reminder.error;
+  const doses = loadingReminder
+    ? []
+    : dueNow(list ?? [], waiting, now).filter(
+        (dose) => !reminded || (dose.dose_id !== null && reminded.includes(dose.dose_id)),
+      );
+  const loading = isPending || loadingReminder;
+  const busy = saving || snooze.isPending;
+  // With a saved list to show, a failed connection is no news.
+  const error =
+    saveError ?? snooze.error ?? (list && isConnectionError(listError) ? null : listError);
+
+  async function answer(answered: ListedDose[], status: Answer['status'], message: string) {
     setDone(null);
-    setStatus.mutate(
-      { doseId: dose.id, status },
-      {
-        onSuccess: () =>
-          setDone(`${dose.stock_item.name} ${status === 'taken' ? 'taken' : 'skipped'}.`),
-      },
-    );
+    setSaveError(null);
+    setSaving(true);
+    try {
+      await answerDoses(answered, status);
+      setDone(message);
+    } catch (e) {
+      setSaveError(e instanceof Error ? e : new Error('The Dose could not be saved.'));
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function snoozeDose(dose: DueDose) {
+  function snoozeDose(dose: ListedDose) {
+    if (dose.dose_id === null) return;
     setDone(null);
-    snooze.mutate(dose.id, {
-      onSuccess: () => setDone(`${dose.stock_item.name} snoozed for 30 minutes.`),
+    snooze.mutate(dose.dose_id, {
+      onSuccess: () => setDone(`${dose.name} snoozed for 30 minutes.`),
     });
   }
 
@@ -60,10 +84,11 @@ export function DueDosesPage() {
       eyebrow={formatInApp(new Date().toISOString(), 'EEEE d MMMM')}
       subtitle={doses.length > 0 ? `${doses.length} pending` : undefined}
     >
-      {isPending && <Loading />}
-      {(error ?? mutationError) && (
+      <AnswerMessages />
+      {loading && <Loading />}
+      {error && (
         <Alert role="alert" variant="destructive">
-          {(error ?? mutationError)?.message}
+          {error.message}
         </Alert>
       )}
       {done && (
@@ -72,18 +97,18 @@ export function DueDosesPage() {
           {done}
         </Alert>
       )}
-      {!isPending && doses.length === 0 && (
+      {!loading && doses.length === 0 && (
         <EmptyState icon={<Pill aria-hidden />}>No Doses due.</EmptyState>
       )}
       {doses.length > 0 && (
         <>
           <ul aria-label="Pending Doses" className="space-y-3">
             {doses.map((dose, index) => {
-              const { name, strength, unit } = dose.stock_item;
+              const { name, strength, unit } = dose;
               const title = strength ? `${name} ${strength}` : name;
               return (
                 <li
-                  key={dose.id}
+                  key={`${dose.dose_schedule_id} ${dose.due_at}`}
                   aria-label={title}
                   className="animate-rise rounded-2xl bg-card p-4 shadow-sm ring-1 ring-card-ring"
                   style={{ animationDelay: `${index * 60}ms` }}
@@ -109,7 +134,7 @@ export function DueDosesPage() {
                     <Button
                       className="flex-1"
                       disabled={busy}
-                      onClick={() => change(dose, 'taken')}
+                      onClick={() => answer([dose], 'taken', `${name} taken.`)}
                     >
                       <Check aria-hidden />
                       Taken
@@ -117,15 +142,17 @@ export function DueDosesPage() {
                     <Button
                       variant="outline"
                       disabled={busy}
-                      onClick={() => change(dose, 'skipped')}
+                      onClick={() => answer([dose], 'skipped', `${name} skipped.`)}
                     >
                       Skip
                     </Button>
-                    {dose.due_at && (
-                      <Button variant="outline" disabled={busy} onClick={() => snoozeDose(dose)}>
-                        Snooze
-                      </Button>
-                    )}
+                    <Button
+                      variant="outline"
+                      disabled={busy || !online || dose.dose_id === null}
+                      onClick={() => snoozeDose(dose)}
+                    >
+                      Snooze
+                    </Button>
                   </div>
                 </li>
               );
@@ -136,19 +163,14 @@ export function DueDosesPage() {
             size="lg"
             className="w-full"
             disabled={busy}
-            onClick={() => {
-              setDone(null);
-              takeAll.mutate(
-                doses.map((dose) => dose.id),
-                { onSuccess: () => setDone('All taken.') },
-              );
-            }}
+            onClick={() => answer(doses, 'taken', 'All taken.')}
           >
             <CheckCheck aria-hidden />
             All taken
           </Button>
         </>
       )}
+      <WaitingAnswers />
       {reminderId && (
         <Button asChild variant="ghost" className="w-full">
           <Link to="/due-doses">All due Doses</Link>

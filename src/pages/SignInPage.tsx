@@ -23,7 +23,8 @@ export function SignInPage() {
     let active = true;
     currentAuthStep().then((next) => {
       if (!active) return;
-      if (next === 'done') navigate('/', { replace: true });
+      // A saved session that can't be renewed offline is still signed in.
+      if (next === 'done' || next === 'unreachable') navigate('/', { replace: true });
       else setStep(next);
     });
     return () => {

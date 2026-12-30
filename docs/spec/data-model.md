@@ -130,7 +130,7 @@ Moving into or out of `taken` (including a late fix from `missed`) changes `stoc
 
 ### Answers
 
-An Answer is the owner's Taken or Skip for a Dose, or an As Needed log, with the moment they tapped. The device queues and sends them ([stack.md](stack.md#offline-dose-logging)); the database applies these rules ([ADR 0006](../adr/0006-offline-dose-logging.md)). **Not built yet:** until then a Dose is answered online only, and `taken_at` is the server's time.
+An Answer is the owner's Taken or Skip for a Dose, or an As Needed log, with the moment they tapped. The device queues and sends them ([stack.md](stack.md#offline-dose-logging)); the database applies these rules ([ADR 0006](../adr/0006-offline-dose-logging.md)). Scheduled Doses go through `answer_dose()` and As Needed ones through `answer_as_needed_dose()`. The older `set_dose_status()`, `take_doses()` and `log_as_needed_dose()` stay for app versions from before the queue and use the server's time.
 
 - **Tap time:** used for `taken_at` and `answered_at`. A tap time in the future becomes the server's time.
 - **Which Dose:** a scheduled Dose is found by its Dose Schedule version and `due_at`, which are unique together. An As Needed Dose takes the Answer's id as its own.
