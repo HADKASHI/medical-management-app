@@ -64,6 +64,10 @@ _Avoid_: Overdue, forgotten
 How long a *pending* **Dose** waits to be confirmed before it becomes **Missed**.
 _Avoid_: Grace period, timeout
 
+**Answer**:
+The owner's response to a **Dose** (taken or skipped), or an **As Needed** log, with the moment they tapped. It may wait on the device until it can be sent.
+_Avoid_: Confirmation, response, sync item
+
 ### Authorizations
 
 **Authorization**:

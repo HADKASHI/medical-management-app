@@ -120,12 +120,28 @@ If two Dose Times of one version fall on the same instant (a spring-forward time
 | due_at | timestamptz, null | null for As Needed doses |
 | amount | numeric | |
 | status | enum `pending` \| `taken` \| `skipped` \| `missed` | As Needed doses are created as `taken` |
-| taken_at | timestamptz, null | |
-| status_changed_at | timestamptz | |
+| taken_at | timestamptz, null | when the owner tapped Taken, not when the server heard of it |
+| answered_at | timestamptz, null | the tap time of the Answer in force; null while *pending* or *missed* |
+| status_changed_at | timestamptz | when the row changed, by the server's clock |
 
 The owner may change a Dose's status only along these transitions: `pending` → `taken` or `skipped`, `skipped` → `taken`, `missed` → `taken` (a late fix) and `taken` → `pending` (undo of a just-taken Dose). A `skipped` or `missed` Dose is never reopened to `pending`, and only the confirmation window sets `missed`. An As Needed Dose can be logged only for an unarchived medication whose Dose Schedule version in force today is `as_needed`.
 
-Moving into or out of `taken` (including a late fix from `missed`) changes `stock_items.quantity` by `amount`. A Dose becomes `missed` when its confirmation window passes; the window is set in [alert-rules.md](alert-rules.md): the earlier of 24 hours after `due_at` or the next Dose of the same Stock Item.
+Moving into or out of `taken` (including a late fix from `missed`) changes `stock_items.quantity` by `amount`, unless a later Stock Count already covers it ([Answers](#answers)). A Dose becomes `missed` when its confirmation window passes; the window is set in [alert-rules.md](alert-rules.md): the earlier of 24 hours after `due_at` or the next Dose of the same Stock Item.
+
+### Answers
+
+An Answer is the owner's Taken or Skip for a Dose, or an As Needed log, with the moment they tapped. The device queues and sends them ([stack.md](stack.md#offline-dose-logging)); the database applies these rules ([ADR 0006](../adr/0006-offline-dose-logging.md)). **Not built yet:** until then a Dose is answered online only, and `taken_at` is the server's time.
+
+- **Tap time:** used for `taken_at` and `answered_at`. A tap time in the future becomes the server's time.
+- **Which Dose:** a scheduled Dose is found by its Dose Schedule version and `due_at`, which are unique together. An As Needed Dose takes the Answer's id as its own.
+- **Repeats:** sending the same Answer again changes nothing and returns the same result.
+- **First tap wins:** if the Dose already has an Answer, the one with the earlier tap time stays, whichever arrives first. An earlier Answer that arrives later replaces the status and both times. If the two differ, the result says which was kept. This governs Answers from different devices, so a queued Taken doesn't overturn an earlier Skip.
+- **Missed:** a Taken or Skip tapped within the Confirmation Window replaces *missed*. A Taken tapped after it is still accepted as a late fix; a Skip tapped after it is refused.
+- **Archiving** counts as a Skip at the time of archiving for the Doses it marks *skipped*. An As Needed Answer is accepted if the item was unarchived and its version in force was `as_needed` at the tap time.
+- **Refused:** the Dose doesn't exist, for example because its schedule was changed before it came due. Nothing is saved, and the owner is told.
+- **Stock Counts:** a Dose lowers `quantity` only while it is *taken* and no Stock Count of that item is later than its `taken_at`, because that count already includes it. When an Answer changes a Dose, `quantity` changes by the difference this makes, in the same transaction. The result says when a count kept stock unchanged.
+
+Example: 30 pills of Medication A. One is taken offline at 08:00, 29 are counted on another device at 09:00, and the Answer arrives at 10:00. The Dose is *taken* at 08:00 and stock stays 29.
 
 ## Authorizations
 

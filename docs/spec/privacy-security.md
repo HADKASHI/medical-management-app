@@ -12,6 +12,7 @@ Rules for holding the owner's medical data on a hosted service, decided in [Priv
 - **Email + password, plus enforced TOTP MFA.** Every table gets a **restrictive** RLS policy requiring `auth.jwt() ->> 'aal' = 'aal2'`, alongside the owner-only `auth.uid()` policy. A session that has only passed the password step can enroll or verify a factor and do nothing else.
 - **Two TOTP factors:** the main one (iCloud Keychain or an authenticator app) and a backup saved offline. If both are lost, the owner removes the factor in the Supabase dashboard.
 - **Sessions:** long-lived (refresh token in the PWA's storage, default 1-hour JWT). A TOTP code is needed only on a new device or after signing out.
+- **Offline:** an expired JWT that can't be refreshed for lack of a connection keeps the signed-in screens open ([Offline data](#offline-data)). It gives no access to the server.
 - **No in-app lock** (PIN, Face ID or WebAuthn). The device's own passcode and Face ID guard the open app.
 - Public sign-up stays disabled. Supabase's built-in Auth rate limits stay on their defaults.
 
@@ -19,6 +20,16 @@ Rules for holding the owner's medical data on a hosted service, decided in [Priv
 
 - **Any sign-out** clears that device's persisted query cache (IndexedDB) and removes its own `push_subscriptions` row.
 - **"Sign out everywhere"** in Settings: Supabase global sign-out (revokes every refresh token), deletes **all** `push_subscriptions` rows, and clears the local cache. Other devices sign in again and re-subscribe to push the next time they open.
+
+- **Unsent Answers:** signing out first tries to send them. If any are left, the app warns "2 unsent Doses will be lost" and lets the owner cancel; going on deletes them. If the session was ended remotely, they stay on the device until the same owner signs in there again, and are never sent for another account.
+
+## Offline data
+
+For [offline Dose logging](stack.md#offline-dose-logging) (not built yet; until then the saved copy is used for 1 day):
+
+- The device keeps the last-fetched data, the next 7 days of Doses, unsent Answers and unread messages about them. The app shows them for 7 days after the last connection.
+- They are protected by the device's passcode and encryption, not encrypted by the app.
+- Fetching data and sending Answers always need a valid `aal2` session. Offline screens only show what is already on the device.
 
 ## Push payloads (lock screen)
 
@@ -89,7 +100,7 @@ Whoever controls these accounts controls the data or its delivery path, so each 
 
 | threat | what protects | response |
 |---|---|---|
-| Lost or stolen phone | iOS passcode/Face ID and device encryption; lock-screen pushes show names only | "Sign out everywhere" from another device |
+| Lost or stolen phone | iOS passcode/Face ID and device encryption; lock-screen pushes show names only | "Sign out everywhere" from another device (clears nothing on a phone that stays offline) |
 | Leaked or guessed password | enforced TOTP (`aal2`); sign-up disabled; Auth rate limits | change password, "Sign out everywhere" |
 | Reset-email account taken over | 2FA on that email account; TOTP still required after a reset | secure the email account, change password, re-enroll TOTP |
 | Leaked service-role key | only in the Edge Function environment | rotate per runbook |
@@ -107,3 +118,5 @@ Whoever controls these accounts controls the data or its delivery path, so each 
 - No leaked-password check and no session time-box on Free (mitigated by TOTP).
 - Logs are kept for 1 day only, so after-the-fact investigation is limited.
 - The employer sees appointment times and Travel Buffers.
+- Saved data can be read offline on an unlocked device for 7 days after its last connection, even after "Sign out everywhere".
+- Unsent Answers are lost if the app is deleted, its data is cleared or the device is lost.
