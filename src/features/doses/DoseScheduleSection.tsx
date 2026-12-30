@@ -1,16 +1,26 @@
-import { useState, type FormEvent } from 'react';
-import { DoseScheduleForm } from './DoseScheduleForm';
-import { useCurrentDoseSchedule, useSaveDoseSchedule } from './doseSchedules';
-import { useLogAsNeededDose } from './dueDoses';
-import { Button } from '@/components/ui/button';
-import { Alert } from '@/components/ui/alert';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { useState } from 'react';
+import { NeedsConnection } from '@/components/OfflineGuard';
 import { Loading, Section } from '@/components/Page';
+import { Alert } from '@/components/ui/alert';
+import { versionOn } from '@/features/stock/runOutDate';
+import type { StockItem } from '@/features/stock/stockItems';
+import { todayInApp } from '@/lib/time';
+import { DoseScheduleForm } from './DoseScheduleForm';
+import {
+  useCurrentDoseSchedule,
+  useDoseScheduleVersions,
+  useSaveDoseSchedule,
+} from './doseSchedules';
+import { LogDoseForm } from './LogDoseForm';
 
-/** A medication's current Dose Schedule; saving starts a new version. */
-export function DoseScheduleSection({ stockItemId }: { stockItemId: string }) {
-  const schedule = useCurrentDoseSchedule(stockItemId);
+/**
+ * A medication's current Dose Schedule; saving starts a new version. While the
+ * version in force today is As Needed, Doses are logged here, also offline.
+ */
+export function DoseScheduleSection({ item }: { item: StockItem }) {
+  const schedule = useCurrentDoseSchedule(item.id);
+  const { data: versions } = useDoseScheduleVersions();
+  const asNeeded = versionOn(todayInApp(), versions?.get(item.id) ?? [])?.pattern === 'as_needed';
   const save = useSaveDoseSchedule();
   const [saved, setSaved] = useState(false);
   const error = schedule.error ?? save.error;
@@ -20,16 +30,18 @@ export function DoseScheduleSection({ stockItemId }: { stockItemId: string }) {
       {schedule.isPending ? (
         <Loading />
       ) : (
-        <DoseScheduleForm
-          initial={schedule.data}
-          submitting={save.isPending}
-          onSubmit={(input) => {
-            setSaved(false);
-            save.mutate({ stockItemId, input }, { onSuccess: () => setSaved(true) });
-          }}
-        />
+        <NeedsConnection>
+          <DoseScheduleForm
+            initial={schedule.data}
+            submitting={save.isPending}
+            onSubmit={(input) => {
+              setSaved(false);
+              save.mutate({ stockItemId: item.id, input }, { onSuccess: () => setSaved(true) });
+            }}
+          />
+        </NeedsConnection>
       )}
-      {schedule.data?.pattern === 'as_needed' && <LogDoseForm stockItemId={stockItemId} />}
+      {asNeeded && <LogDoseForm item={item} />}
       {saved && (
         <Alert role="status" variant="success">
           Schedule saved.
@@ -41,48 +53,5 @@ export function DoseScheduleSection({ stockItemId }: { stockItemId: string }) {
         </Alert>
       )}
     </Section>
-  );
-}
-
-/** As Needed medications: log a Dose when it is taken (created as taken, now). */
-function LogDoseForm({ stockItemId }: { stockItemId: string }) {
-  const log = useLogAsNeededDose(stockItemId);
-  const [amount, setAmount] = useState('1');
-  const [logged, setLogged] = useState(false);
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    setLogged(false);
-    log.mutate(Number(amount), { onSuccess: () => setLogged(true) });
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <h3 className="border-t pt-4 font-semibold">Log a dose</h3>
-      <Label>
-        Amount taken
-        <Input
-          type="number"
-          step="any"
-          min="0"
-          required
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-        />
-      </Label>
-      <Button type="submit" className="w-full" disabled={log.isPending}>
-        Log a dose
-      </Button>
-      {logged && (
-        <Alert role="status" variant="success">
-          Dose logged.
-        </Alert>
-      )}
-      {log.error && (
-        <Alert role="alert" variant="destructive">
-          {log.error.message}
-        </Alert>
-      )}
-    </form>
   );
 }

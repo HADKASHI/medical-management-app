@@ -1,6 +1,6 @@
 # Stack
 
-The technology choices for the app, decided in [Stack choice](https://github.com/HADKASHI/medical-management-app/issues/6). Domain terms follow [GLOSSARY.md](../../GLOSSARY.md); the domain schema is in [data-model.md](data-model.md). Lock-in decisions are recorded in [ADR 0003](../adr/0003-supabase-free-with-external-keepalive.md), [ADR 0004](../adr/0004-domain-logic-in-postgres-with-outbox.md) and [ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md).
+The technology choices for the app, decided in [Stack choice](https://github.com/HADKASHI/medical-management-app/issues/6). Domain terms follow [GLOSSARY.md](../../GLOSSARY.md); the domain schema is in [data-model.md](data-model.md). Lock-in decisions are recorded in [ADR 0003](../adr/0003-supabase-free-with-external-keepalive.md), [ADR 0004](../adr/0004-domain-logic-in-postgres-with-outbox.md), [ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md) and [ADR 0006](../adr/0006-offline-dose-logging.md).
 
 ```mermaid
 flowchart LR
@@ -42,6 +42,7 @@ flowchart LR
 | Frontend | React + Vite single-page app, no server rendering |
 | Routing | React Router |
 | Server state | TanStack Query over `supabase-js`, cache persisted to IndexedDB |
+| Offline | Read-only, except Dose logging through a queue on the device ([ADR 0006](../adr/0006-offline-dose-logging.md)) |
 | UI | Tailwind CSS + shadcn/ui (Radix) |
 | Dates | UTC `timestamptz` in storage; display in `Asia/Jerusalem` with `date-fns` + `@date-fns/tz` |
 | PWA | `vite-plugin-pwa`, `injectManifest` strategy (own service worker) |
@@ -65,10 +66,37 @@ flowchart LR
 - **React + Vite SPA in TypeScript.** Builds to static files; Supabase is the only backend, so there is no server rendering.
 - **Data access:** the client calls Supabase directly with `supabase-js`. Row-level security limits every row to the owner's user id. Database types are generated with `supabase gen types typescript` and committed.
 - **Caching:** TanStack Query, with the query cache persisted to IndexedDB.
-- **Offline:** read-only. The app shell is precached and the last-fetched data stays visible. Every change (Taken, Restock, edits) needs the network; while offline the app shows an "Offline" banner and disables write actions. There is **no offline write queue**: reminders and Missed marking happen on the server, so queued offline writes would conflict with them.
+- **Offline:** the app shell is precached and the last-fetched data stays visible for 7 days after the last connection. Doses can be logged ([Offline Dose logging](#offline-dose-logging)); every other change (Snooze, Restock, Stock Count, edits) needs the network and is disabled under an "Offline" banner.
 - **Service worker:** written by us, built with `vite-plugin-pwa` in `injectManifest` mode. It holds the Workbox precache plus `push` and `notificationclick` handlers (the fallback for clients without Declarative Web Push). Tapping a reminder opens its confirm screen (e.g. `/reminders/<id>`) with Taken / Snooze, since iOS has no notification action buttons.
 - **Install:** the iPhone must add the app to the Home Screen (iOS 16.4+). The push permission prompt is triggered from a user tap.
 - **Dates:** every instant is stored as UTC `timestamptz` and shown in Israel time (`Asia/Jerusalem`) using `date-fns` + `@date-fns/tz`, matching the data model's rule that schedules use Israel time.
+
+### Offline Dose logging
+
+Decided in [ADR 0006](../adr/0006-offline-dose-logging.md) (part of [#50](https://github.com/HADKASHI/medical-management-app/issues/50)). What the server does with an Answer is in [data-model.md](data-model.md#answers).
+
+**What works.** Taken, Skip, All taken, and logging an As Needed Dose. All taken is one Answer per Dose.
+
+**Doses that come due offline.** Future Doses don't exist as rows, so while online the app keeps a server-made list (`due_doses()`) of the pending Doses and the Doses due in the next 7 days: Stock Item, Dose Schedule version, `due_at`, amount and the end of the Confirmation Window. Due Doses shows each one from its `due_at` until its window ends or it is answered. The list comes from the same SQL as Dose generation; the client never walks a schedule for this. Offline, a Dose Reminder link whose Doses aren't saved shows every due Dose.
+
+**The queue.**
+
+- Every Answer goes through it, online too. It is saved on the device before the screen shows it as recorded, and has its own IndexedDB store, so clearing or upgrading the query cache never touches it.
+- Each Answer holds a unique id made on the device, the owner's user id, the Dose (its Dose Schedule version and `due_at`) or the As Needed medication and amount, *taken* or *skipped*, and the tap time.
+- Answers are sent one at a time, in tap order, by one tab at a time: straight after a tap, when the connection returns, when the app is opened or returned to, and every minute while it is open. There is no sync button. iOS has no background sync, so nothing is sent while the app is closed.
+- An Answer is deleted only once the server accepts or refuses it. A failed connection, timeout, server error or expired login keeps it for the next try. A request gives up after 10 seconds. An Answer to a Dose that isn't due yet by the server's clock is also kept. If the per-minute job hasn't made a due Dose yet, the Answer makes it. Answers never expire.
+- After sending, Due Doses, stock, the badge and the upcoming list are refetched.
+
+**Screens.**
+
+- **Offline banner:** "Offline: you can still log Doses. 2 waiting to send."
+- **Waiting to send:** a list on Due Doses ("Medication A, taken 08:02"), each with **Undo** until its sending starts: after that the server may already have it. Online, an Answer is listed only if its first try fails.
+- **Needs your attention:** messages at the top of Due Doses, with a one-line banner on every screen linking to them. Each is kept on the device that sent the Answer until the owner taps **OK**, even after the app is closed. They appear when an Answer was refused, when another device gave a different one (saying which was kept), and when a later Stock Count meant stock was not reduced.
+- **Stock:** keeps the server's number, with "1 pill waiting to be subtracted" under it. The Run-Out Date and Alerts also wait for the server. The Home Screen badge drops at once.
+- **Repeated As Needed Dose:** logging the same medication within 5 minutes of its last known Dose asks "You logged 1 pill at 08:02. Log another?" first.
+- **Stock Count on a device with unsent Answers for that item:** they are sent first. If that fails, the form warns before saving: "2 Doses of Medication A haven't been sent. This count will replace the stock number, and they won't be subtracted from it."
+
+**Session.** An expired access token that can't be refreshed for lack of a connection is not a sign-out: the signed-in screens stay open for 7 days after the last connection, if the saved session had passed TOTP. After that the app asks to connect, and unsent Answers are kept. See [privacy-security.md](privacy-security.md#offline-data).
 
 ## Backend (Supabase Free, Frankfurt)
 
@@ -94,6 +122,7 @@ Not part of the domain model; owned by the stack.
 | `push_subscriptions` | one row per installed device/browser: endpoint, keys, user agent label, created/last-success timestamps |
 | `outbox` | pending outbound messages: kind (`push` / `invite`), payload, status, attempts, last error, timestamps |
 | `heartbeat` | single row updated by the per-minute job; read by the keepalive Worker |
+| `app.dose_answers` | the result of each Answer handled, by its id, so a repeat changes nothing and returns the same result; not reachable by the client |
 | `backup_status` | single row with `last_backup_at`, set by the backup job; drives the "Backup overdue" banner ([backups-export.md](backups-export.md)) |
 
 ### Push

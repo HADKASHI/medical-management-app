@@ -32,6 +32,7 @@ All times are wall-clock Asia/Jerusalem. Everything else below is fixed, not a s
 - **Snooze:** fixed 30 minutes, repeatable. Snoozing replaces the pending re-send with a push 30 minutes from the snooze. No snooze or re-send is sent after the Confirmation Window ends.
 - **Tap:** opens **Due Doses**, listing every still-pending Dose from that push, each with **Taken / Skip / Snooze**, plus **All taken**.
 - **Confirmation Window:** a pending Dose becomes *missed* at the earlier of **24 hours after `due_at`** or the `due_at` of the **next Dose of the same Stock Item**. No push when it becomes missed. A missed Dose can still be changed to taken.
+- **Answered offline:** the server can't know about an Answer that hasn't been sent, so it may still send the Reminder, its re-send, or mark the Dose missed. The Answer's tap time settles it once it arrives ([data-model.md](data-model.md#answers)). Reminders sent meanwhile are not listed in the app.
 
 ## Appointment Reminder
 

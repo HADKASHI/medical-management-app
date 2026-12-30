@@ -4,7 +4,7 @@ import {
   persistQueryClientRestore,
   persistQueryClientSave,
 } from '@tanstack/react-query-persist-client';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createQueryCachePersister, signOut } from './session';
 
 function fakeAuth() {
@@ -26,14 +26,34 @@ function fakePush(calls: string[] = []) {
   };
 }
 
+const answers = { clear: vi.fn(async () => {}) };
+
 describe('signOut', () => {
+  it('forgets Dose Answers saved on the device while the owner is still known', async () => {
+    const order: string[] = [];
+    await signOut({
+      auth: {
+        signOut: async () => {
+          order.push('auth.signOut');
+          return { error: null };
+        },
+      },
+      queryClient: new QueryClient(),
+      persister: createQueryCachePersister('test-answers'),
+      push: fakePush(),
+      answers: { clear: async () => void order.push('answers.clear') },
+    });
+
+    expect(order).toEqual(['answers.clear', 'auth.signOut']);
+  });
+
   it('sign-out clears the persisted query cache', async () => {
     const persister = createQueryCachePersister('test-sign-out');
     const queryClient = new QueryClient();
     queryClient.setQueryData(['stock_items'], [{ name: 'Medication A', quantity: 30 }]);
     await persistQueryClientSave({ queryClient, persister });
 
-    await signOut({ auth: fakeAuth(), queryClient, persister, push: fakePush() });
+    await signOut({ auth: fakeAuth(), queryClient, persister, push: fakePush(), answers });
 
     const nextStart = new QueryClient();
     await persistQueryClientRestore({ queryClient: nextStart, persister });
@@ -48,7 +68,10 @@ describe('signOut', () => {
     await persistQueryClientSave({ queryClient, persister });
     const auth = fakeAuth();
 
-    await signOut({ auth, queryClient, persister, push: fakePush() }, { everywhere: true });
+    await signOut(
+      { auth, queryClient, persister, push: fakePush(), answers },
+      { everywhere: true },
+    );
 
     expect(auth.calls).toEqual([{ scope: 'global' }]);
     const nextStart = new QueryClient();
@@ -70,6 +93,7 @@ describe('signOut', () => {
       queryClient: new QueryClient(),
       persister: createQueryCachePersister('test-push'),
       push: fakePush(calls),
+      answers,
     });
 
     expect(calls).toEqual(['removeThisDevice', 'auth.signOut']);
@@ -84,6 +108,7 @@ describe('signOut', () => {
         queryClient: new QueryClient(),
         persister: createQueryCachePersister('test-push-everywhere'),
         push,
+        answers,
       },
       { everywhere: true },
     );
@@ -105,6 +130,7 @@ describe('signOut', () => {
       queryClient: new QueryClient(),
       persister: createQueryCachePersister('test-push-offline'),
       push,
+      answers,
     });
 
     expect(auth.calls).toEqual([{ scope: 'local' }]);

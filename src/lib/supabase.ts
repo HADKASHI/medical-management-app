@@ -1,5 +1,10 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  createClient,
+  isAuthRetryableFetchError,
+  type SupabaseClient,
+} from '@supabase/supabase-js';
 import type { Database } from './database.types';
+import { rememberAccess } from './offlineAccess';
 
 let client: SupabaseClient<Database> | undefined;
 
@@ -20,15 +25,24 @@ export function getSupabase(): SupabaseClient<Database> {
   return client;
 }
 
-/** Where the signed-in user stands on the way to an aal2 session. */
-export type AuthStep = 'password' | 'totp' | 'enrol' | 'done';
+/**
+ * Where the signed-in user stands on the way to an aal2 session. `unreachable`:
+ * there is a saved session, but it has expired and can't be renewed without a
+ * connection.
+ */
+export type AuthStep = 'password' | 'totp' | 'enrol' | 'done' | 'unreachable';
 
+/** Reads the step from the saved session; a done one is remembered for offline access. */
 export async function currentAuthStep(): Promise<AuthStep> {
   const supabase = getSupabase();
-  const { data: sessionData } = await supabase.auth.getSession();
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (isAuthRetryableFetchError(sessionError)) return 'unreachable';
   if (!sessionData.session) return 'password';
   const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (error) return 'password';
-  if (data.currentLevel === 'aal2') return 'done';
+  if (data.currentLevel === 'aal2') {
+    rememberAccess(sessionData.session.user.id);
+    return 'done';
+  }
   return data.nextLevel === 'aal2' ? 'totp' : 'enrol';
 }

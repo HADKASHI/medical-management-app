@@ -26,11 +26,17 @@ export interface PushCleanup {
   removeAll(): Promise<void>;
 }
 
+/** The Dose Answers and messages saved on this device (src/features/doses/answers.ts). */
+export interface SavedAnswers {
+  clear(): Promise<void>;
+}
+
 export interface SessionDeps {
   auth: SignOutAuth;
   queryClient: QueryClient;
   persister: Persister;
   push: PushCleanup;
+  answers: SavedAnswers;
 }
 
 /**
@@ -40,10 +46,11 @@ export interface SessionDeps {
  * token is revoked (Supabase global sign-out), so other devices must sign in
  * again. A failed push cleanup doesn't block signing out: this device's
  * browser subscription is dropped too, so its row is deleted at the next
- * send (410).
+ * send (410). Waiting Dose Answers go too: SessionSection sends them first and
+ * warns if any are left.
  */
 export async function signOut(
-  { auth, queryClient, persister, push }: SessionDeps,
+  { auth, queryClient, persister, push, answers }: SessionDeps,
   { everywhere = false }: { everywhere?: boolean } = {},
 ): Promise<void> {
   try {
@@ -53,6 +60,7 @@ export async function signOut(
   }
   queryClient.clear();
   await persister.removeClient();
+  await answers.clear();
   const { error } = await auth.signOut({ scope: everywhere ? 'global' : 'local' });
   if (error) throw error;
 }

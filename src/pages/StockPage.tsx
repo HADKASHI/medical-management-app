@@ -12,6 +12,7 @@ import {
   stockItemTitle,
 } from '@/features/stock/stockListView';
 import { StockListControls } from '@/features/stock/StockListControls';
+import { WaitingUnits } from '@/features/stock/WaitingUnits';
 import { useStockSort } from '@/features/stock/useStockSort';
 import { useRunOutDates, type RunOutFor } from '@/features/stock/useRunOutDates';
 import { Alert } from '@/components/ui/alert';
@@ -142,6 +143,7 @@ function StockRow({ item, runOut }: { item: StockItem; runOut?: RunOut }) {
             Low Stock
           </Badge>
         )}
+        <WaitingUnits item={item} />
         <RunOutLabel runOut={runOut} />
       </span>
       <span

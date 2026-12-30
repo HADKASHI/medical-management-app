@@ -1,47 +1,77 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { subDays } from 'date-fns';
 import type { Database } from '@/lib/database.types';
 import { AS_NEEDED_WINDOW_DAYS, type AsNeededDose } from '@/features/stock/runOutDate';
 import { getSupabase } from '@/lib/supabase';
+import type { Answer } from './answerQueue';
 
 export type DoseStatus = Database['public']['Enums']['dose_status'];
 
-/** A pending Dose as Due Doses lists it. */
-export type DueDose = {
-  id: string;
-  due_at: string | null;
-  amount: number;
-  stock_item: { name: string; strength: string | null; unit: string };
-};
+/**
+ * A Dose as due_doses() lists it: pending, or due in the next 7 days, in which
+ * case it has no row yet and `dose_id` is null.
+ */
+export type ListedDose = Omit<
+  Database['public']['Functions']['due_doses']['Returns'][number],
+  'dose_id' | 'strength'
+> & { dose_id: string | null; strength: string | null };
 
 const dueDosesKey = ['due_doses'] as const;
+const doseListKey = [...dueDosesKey, 'list'] as const;
 const stockItemsKey = ['stock_items'] as const;
 const badgeKey = ['badge'] as const;
 const asNeededDosesKey = ['as_needed_doses'] as const;
 
 /**
- * Every pending Dose, earliest first; with `reminderId` (a Dose Reminder push),
- * only that push's Doses that are still pending.
+ * Pending Doses and those due in the next 7 days, earliest first. Kept on the
+ * device, so Due Doses can list what comes due while it is offline.
  */
-export function useDueDoses(reminderId?: string) {
+export function useDoseList() {
   return useQuery({
-    queryKey: [...dueDosesKey, reminderId ?? 'all'],
-    queryFn: async (): Promise<DueDose[]> => {
-      const columns = 'id, due_at, amount, stock_item:stock_items!inner (name, strength, unit)';
-      const doses = getSupabase().from('doses');
-      const query = reminderId
-        ? doses
-            .select(`${columns}, dose_reminder_doses!inner (dose_reminder_id)`)
-            .eq('dose_reminder_doses.dose_reminder_id', reminderId)
-        : doses.select(columns);
-      const { data, error } = await query
-        .eq('status', 'pending')
-        .order('due_at', { ascending: true })
-        .order('id', { ascending: true });
+    queryKey: doseListKey,
+    queryFn: async (): Promise<ListedDose[]> => {
+      const { data, error } = await getSupabase().rpc('due_doses');
       if (error) throw error;
-      return data.map(({ id, due_at, amount, stock_item }) => ({ id, due_at, amount, stock_item }));
+      return data;
     },
   });
+}
+
+/** The Doses a Dose Reminder push was about, by id. */
+export function useReminderDoseIds(reminderId: string | undefined) {
+  return useQuery({
+    queryKey: [...dueDosesKey, 'reminder', reminderId],
+    enabled: reminderId !== undefined,
+    queryFn: async (): Promise<string[]> => {
+      const { data, error } = await getSupabase()
+        .from('dose_reminder_doses')
+        .select('dose_id')
+        .eq('dose_reminder_id', reminderId!);
+      if (error) throw error;
+      return data.map((row) => row.dose_id);
+    },
+  });
+}
+
+/** Whether an Answer is about this Dose. */
+export function isAnswerTo(answer: Answer, dose: ListedDose): boolean {
+  return (
+    answer.dose?.doseScheduleId === dose.dose_schedule_id &&
+    Date.parse(answer.dose.dueAt) === Date.parse(dose.due_at)
+  );
+}
+
+/**
+ * The listed Doses that wait for an Answer now: due (a Dose with a row always
+ * is), still within the Confirmation Window, and not answered on this device.
+ */
+export function dueNow(list: ListedDose[], waiting: Answer[], now: Date): ListedDose[] {
+  return list.filter(
+    (dose) =>
+      (dose.dose_id !== null || Date.parse(dose.due_at) <= +now) &&
+      +now < Date.parse(dose.window_ends_at) &&
+      !waiting.some((answer) => isAnswerTo(answer, dose)),
+  );
 }
 
 /**
@@ -70,52 +100,48 @@ export function useRecentAsNeededDoses() {
   });
 }
 
-/** Dose status, stock and As Needed use change together, so all are refreshed. */
-function useDoseMutation<TInput>(mutationFn: (input: TInput) => Promise<void>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn,
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: dueDosesKey }),
-        queryClient.invalidateQueries({ queryKey: stockItemsKey }),
-        queryClient.invalidateQueries({ queryKey: badgeKey }),
-        queryClient.invalidateQueries({ queryKey: asNeededDosesKey }),
-      ]),
-  });
+/**
+ * Shows a handled Answer at once: its Dose leaves the saved list, or its As
+ * Needed Dose joins the recent ones. Then everything it changes is refetched.
+ */
+export async function applyAnswer(queryClient: QueryClient, answer: Answer): Promise<void> {
+  if (answer.dose) {
+    await queryClient.cancelQueries({ queryKey: doseListKey });
+    queryClient.setQueryData<ListedDose[]>(doseListKey, (list) =>
+      list?.filter((dose) => !isAnswerTo(answer, dose)),
+    );
+  } else {
+    await queryClient.cancelQueries({ queryKey: asNeededDosesKey });
+    queryClient.setQueryData<Map<string, AsNeededDose[]>>(asNeededDosesKey, (byItem) => {
+      if (!byItem) return byItem;
+      const taken = { taken_at: answer.tappedAt, amount: answer.amount };
+      return new Map(byItem).set(answer.stockItemId, [
+        ...(byItem.get(answer.stockItemId) ?? []),
+        taken,
+      ]);
+    });
+  }
+  void invalidateDoses(queryClient);
 }
 
-/** Marks one Dose taken, skipped, or pending again; quantity follows in the same transaction. */
-export function useSetDoseStatus() {
-  return useDoseMutation(async ({ doseId, status }: { doseId: string; status: DoseStatus }) => {
-    const { error } = await getSupabase().rpc('set_dose_status', { dose_id: doseId, status });
-    if (error) throw error;
-  });
+/** Dose status, stock and As Needed use change together, so all are refetched. */
+function invalidateDoses(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: dueDosesKey }),
+    queryClient.invalidateQueries({ queryKey: stockItemsKey }),
+    queryClient.invalidateQueries({ queryKey: badgeKey }),
+    queryClient.invalidateQueries({ queryKey: asNeededDosesKey }),
+  ]);
 }
 
 /** Snooze: the Dose's next push goes 30 minutes from now, replacing a pending re-send. */
 export function useSnoozeDose() {
-  return useDoseMutation(async (doseId: string) => {
-    const { error } = await getSupabase().rpc('snooze_dose', { dose_id: doseId });
-    if (error) throw error;
-  });
-}
-
-/** "All taken": takes every listed pending Dose in one transaction. */
-export function useTakeDoses() {
-  return useDoseMutation(async (doseIds: string[]) => {
-    const { error } = await getSupabase().rpc('take_doses', { dose_ids: doseIds });
-    if (error) throw error;
-  });
-}
-
-/** Logs an As Needed Dose: created as taken, now, and subtracted from quantity. */
-export function useLogAsNeededDose(stockItemId: string) {
-  return useDoseMutation(async (amount: number) => {
-    const { error } = await getSupabase().rpc('log_as_needed_dose', {
-      stock_item_id: stockItemId,
-      amount,
-    });
-    if (error) throw error;
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (doseId: string) => {
+      const { error } = await getSupabase().rpc('snooze_dose', { dose_id: doseId });
+      if (error) throw error;
+    },
+    onSuccess: () => invalidateDoses(queryClient),
   });
 }

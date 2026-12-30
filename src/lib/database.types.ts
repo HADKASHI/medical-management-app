@@ -269,6 +269,7 @@ export type Database = {
       doses: {
         Row: {
           amount: number;
+          answered_at: string | null;
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
@@ -283,6 +284,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           amount: number;
+          answered_at?: string | null;
           dose_schedule_id?: string | null;
           due_at?: string | null;
           id?: string;
@@ -296,6 +298,7 @@ export type Database = {
         };
         Update: {
           amount?: number;
+          answered_at?: string | null;
           dose_schedule_id?: string | null;
           due_at?: string | null;
           id?: string;
@@ -595,6 +598,20 @@ export type Database = {
       };
     };
     Functions: {
+      answer_as_needed_dose: {
+        Args: { amount: number; answer_id: string; stock_item_id: string; tapped_at: string };
+        Returns: Json;
+      };
+      answer_dose: {
+        Args: {
+          answer_id: string;
+          dose_schedule_id: string;
+          due_at: string;
+          status: Database['public']['Enums']['dose_status'];
+          tapped_at: string;
+        };
+        Returns: Json;
+      };
       archive_authorization: {
         Args: { authorization_id: string };
         Returns: {
@@ -715,6 +732,20 @@ export type Database = {
         };
       };
       dismiss_delivery_problems: { Args: Record<PropertyKey, never>; Returns: undefined };
+      due_doses: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          amount: number;
+          dose_id: string;
+          dose_schedule_id: string;
+          due_at: string;
+          name: string;
+          stock_item_id: string;
+          strength: string;
+          unit: string;
+          window_ends_at: string;
+        }[];
+      };
       duplicate_appointment: {
         Args: { appointment_id: string; ends_at: string; starts_at: string };
         Returns: {
@@ -751,6 +782,7 @@ export type Database = {
         Args: { amount: number; stock_item_id: string };
         Returns: {
           amount: number;
+          answered_at: string | null;
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
@@ -914,6 +946,7 @@ export type Database = {
         Args: { dose_id: string; status: Database['public']['Enums']['dose_status'] };
         Returns: {
           amount: number;
+          answered_at: string | null;
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
@@ -936,6 +969,7 @@ export type Database = {
         Args: { dose_id: string };
         Returns: {
           amount: number;
+          answered_at: string | null;
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
@@ -967,6 +1001,7 @@ export type Database = {
         Args: { dose_ids: string[] };
         Returns: {
           amount: number;
+          answered_at: string | null;
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;

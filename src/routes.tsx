@@ -42,7 +42,7 @@ export const routes: RouteObject[] = [
   {
     path: '/stock/new',
     element: (
-      <RequireAal2>
+      <RequireAal2 offlineWrites>
         <StockItemPage />
       </RequireAal2>
     ),
@@ -50,7 +50,7 @@ export const routes: RouteObject[] = [
   {
     path: '/stock/:id',
     element: (
-      <RequireAal2>
+      <RequireAal2 offlineWrites>
         <StockItemPage />
       </RequireAal2>
     ),
@@ -82,7 +82,7 @@ export const routes: RouteObject[] = [
   {
     path: '/due-doses',
     element: (
-      <RequireAal2>
+      <RequireAal2 offlineWrites>
         <DueDosesPage />
       </RequireAal2>
     ),

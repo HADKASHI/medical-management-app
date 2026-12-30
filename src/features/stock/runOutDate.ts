@@ -119,7 +119,8 @@ function asNeededDailyAverage(
   return total / windowDays;
 }
 
-function versionOn(date: string, schedules: ScheduleVersion[]): ScheduleVersion | undefined {
+/** The version in force on a date ("2027-02-11"), if any. */
+export function versionOn(date: string, schedules: ScheduleVersion[]): ScheduleVersion | undefined {
   return schedules.find(
     (s) => s.effective_from <= date && (s.effective_to === null || date < s.effective_to),
   );

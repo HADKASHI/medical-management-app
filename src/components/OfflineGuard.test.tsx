@@ -1,84 +1,88 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DueDosesPage } from '@/pages/DueDosesPage';
-import { OfflineGuard } from './OfflineGuard';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AnswerBanners, NeedsConnection } from './OfflineGuard';
 
-const takeDoses = vi.fn();
-
-vi.mock('@/features/doses/dueDoses', () => ({
-  useDueDoses: () => ({
-    data: [
-      {
-        id: 'd1',
-        due_at: '2026-01-05T06:00:00Z',
-        amount: 1,
-        stock_item: { name: 'Medication A', strength: null, unit: 'pill' },
-      },
-    ],
-    isPending: false,
-    error: null,
-  }),
-  useTakeDoses: () => ({ mutate: takeDoses, isPending: false, error: null }),
-  useSetDoseStatus: () => ({ mutate: vi.fn(), isPending: false, error: null }),
-  useSnoozeDose: () => ({ mutate: vi.fn(), isPending: false, error: null }),
-}));
+let answers: { unsent: unknown[]; messages: unknown[] };
+vi.mock('@/features/doses/answers', () => ({ useAnswers: () => answers }));
 
 function setOnline(online: boolean) {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
 }
 
-function renderPage() {
+function renderScreen() {
   render(
     <MemoryRouter>
-      <OfflineGuard>
-        <DueDosesPage />
-      </OfflineGuard>
+      <AnswerBanners />
+      <NeedsConnection>
+        <button>Save</button>
+        <a href="/stock">Stock</a>
+      </NeedsConnection>
+      <button>Taken</button>
     </MemoryRouter>,
   );
 }
 
+beforeEach(() => {
+  answers = { unsent: [], messages: [] };
+});
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('OfflineGuard', () => {
-  it('shows no banner and leaves write actions enabled while online', () => {
+describe('offline', () => {
+  it('shows no banner and leaves everything enabled while online', () => {
     setOnline(true);
-    renderPage();
+    renderScreen();
 
-    expect(screen.queryByText(/offline/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'All taken' })).toBeEnabled();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
-  it('shows the Offline banner and disables write actions while offline', () => {
+  it('disables what needs a connection, but not Dose logging or links', () => {
     setOnline(false);
-    renderPage();
+    renderScreen();
 
-    expect(screen.getByRole('status')).toHaveTextContent('Offline');
-    expect(screen.getByRole('button', { name: 'All taken' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Taken' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Snooze' })).toBeDisabled();
-    expect(screen.getByText('Medication A')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Offline: showing saved data. You can still log Doses.',
+    );
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Taken' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'Stock' })).toBeInTheDocument();
+  });
+
+  it('says how many Doses are waiting to send', () => {
+    setOnline(false);
+    answers.unsent = [{}, {}];
+    renderScreen();
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Offline: you can still log Doses. 2 waiting to send.',
+    );
   });
 
   it('follows the connection as it drops and comes back', () => {
     setOnline(true);
-    renderPage();
+    renderScreen();
 
     setOnline(false);
-    act(() => {
-      window.dispatchEvent(new Event('offline'));
-    });
-    expect(screen.getByRole('status')).toHaveTextContent('Offline');
-    expect(screen.getByRole('button', { name: 'All taken' })).toBeDisabled();
+    act(() => void window.dispatchEvent(new Event('offline')));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
 
     setOnline(true);
-    act(() => {
-      window.dispatchEvent(new Event('online'));
-    });
+    act(() => void window.dispatchEvent(new Event('online')));
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'All taken' }));
-    expect(takeDoses).toHaveBeenCalledWith(['d1'], expect.anything());
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('links to messages about sent Doses from every screen', () => {
+    setOnline(true);
+    answers.messages = [{}];
+    renderScreen();
+
+    expect(screen.getByRole('link', { name: /1 Dose needs your attention/ })).toHaveAttribute(
+      'href',
+      '/due-doses',
+    );
   });
 });
