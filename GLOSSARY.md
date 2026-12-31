@@ -21,7 +21,7 @@ A medication or medical supply the owner keeps on hand, counted in a single **Un
 _Avoid_: Medication (for the general entity), product, supply item, drug
 
 **Kind**:
-Whether a **Stock Item** is a *medication* (has a strength, e.g. "50 mg") or a *supply* (test strips, syringes). Chosen when the item is created and never changed.
+Whether a **Stock Item** is a *medication* (may have a strength, e.g. "50 mg") or a *supply* (bandages, test strips, syringes; no strength). Both are scheduled and used the same way. Chosen when the item is created and never changed.
 _Avoid_: Type, category
 
 **Unit**:
@@ -55,7 +55,7 @@ _Avoid_: Deleted, inactive
 ### Dosing
 
 **Dose Schedule**:
-When a medication is due and how many **Units** each time: fixed daily times, certain weekdays, every N days, or **As Needed**.
+When a **Stock Item** is due and how many **Units** each time: fixed daily times, certain weekdays, every N days, or **As Needed**.
 _Avoid_: Regimen, plan, frequency
 
 **As Needed**:
@@ -63,7 +63,7 @@ A **Dose Schedule** with no due times; doses are logged only when taken.
 _Avoid_: PRN, on demand
 
 **Dose**:
-One due or logged intake of a medication, with an amount and a status: *pending*, *taken*, *skipped* or *missed*. Only *taken* reduces stock.
+One due or logged use of a **Stock Item**, a medication or a supply, with an amount and a status: *pending*, *taken*, *skipped* or *missed*. Only *taken* reduces stock.
 _Avoid_: Intake, administration
 
 **Missed**:
