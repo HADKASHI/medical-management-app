@@ -5,7 +5,7 @@
 -- invite_sequence). Each RPC works for the owner with aal2 and fails for a
 -- stranger and for the owner with only aal1.
 begin;
-select plan(57);
+select plan(55);
 
 select tests.as_owner();
 select tests.at('2026-01-05 07:00 Asia/Jerusalem');
@@ -102,7 +102,8 @@ select throws_ok(
      values ('Physiotherapy', '2026-03-12 10:00+02', '2026-03-12 11:00+02', app.now()) $$,
   '42501', null, 'the owner cannot create an already cancelled Appointment');
 
--- each RPC fails for a stranger (as if the row didn't exist) ...
+-- each RPC fails for a stranger (as if the row didn't exist; an Answer is
+-- refused with a reason instead of an error) ...
 select tests.as_stranger();
 select throws_ok(
   $$ select public.record_restock(stock_item_id => current_setting('test.item')::uuid, quantity => 1) $$,
@@ -113,15 +114,14 @@ select throws_ok(
 select throws_ok(
   $$ select tests.make_schedule(current_setting('test.item')::uuid) $$,
   'P0002', null, 'a stranger cannot save a Dose Schedule');
-select throws_ok(
-  $$ select public.set_dose_status(current_setting('test.dose')::uuid, 'taken') $$,
-  'P0002', null, 'a stranger cannot confirm a Dose');
-select throws_ok(
-  $$ select public.take_doses(array[current_setting('test.dose')::uuid]) $$,
-  'P0002', null, 'a stranger cannot take a Dose with All taken');
-select throws_ok(
-  $$ select public.log_as_needed_dose(current_setting('test.as_needed')::uuid, 1) $$,
-  'P0002', null, 'a stranger cannot log an As Needed Dose');
+select is(
+  public.answer_dose(gen_random_uuid(), 'taken', app.now(),
+       current_setting('test.schedule')::uuid, '2026-01-05 08:00+02'),
+  '{"outcome": "refused", "reason": "no_dose"}'::jsonb, 'a stranger cannot answer a Dose');
+select is(
+  public.answer_as_needed_dose(gen_random_uuid(),
+       current_setting('test.as_needed')::uuid, 1, app.now()),
+  '{"outcome": "refused", "reason": "no_dose"}'::jsonb, 'a stranger cannot log an As Needed Dose');
 select throws_ok(
   $$ select public.archive_stock_item(current_setting('test.item')::uuid) $$,
   'P0002', null, 'a stranger cannot archive a Stock Item');
@@ -148,13 +148,12 @@ select throws_ok(
   $$ select tests.make_schedule(current_setting('test.item')::uuid) $$,
   '42501', null, 'the owner with only aal1 cannot save a Dose Schedule');
 select throws_ok(
-  $$ select public.set_dose_status(current_setting('test.dose')::uuid, 'taken') $$,
-  '42501', null, 'the owner with only aal1 cannot confirm a Dose');
+  $$ select public.answer_dose(gen_random_uuid(), 'taken', app.now(),
+       current_setting('test.schedule')::uuid, '2026-01-05 08:00+02') $$,
+  '42501', null, 'the owner with only aal1 cannot answer a Dose');
 select throws_ok(
-  $$ select public.take_doses(array[current_setting('test.dose')::uuid]) $$,
-  '42501', null, 'the owner with only aal1 cannot take a Dose with All taken');
-select throws_ok(
-  $$ select public.log_as_needed_dose(current_setting('test.as_needed')::uuid, 1) $$,
+  $$ select public.answer_as_needed_dose(gen_random_uuid(),
+       current_setting('test.as_needed')::uuid, 1, app.now()) $$,
   '42501', null, 'the owner with only aal1 cannot log an As Needed Dose');
 select throws_ok(
   $$ select public.archive_stock_item(current_setting('test.item')::uuid) $$,
@@ -172,6 +171,10 @@ select throws_ok(
 
 -- each RPC still works for the owner with aal2
 select tests.as_owner();
+select results_eq(
+  $$ select status::text from public.doses $$,
+  $$ values ('pending') $$,
+  'the refused calls answered no Dose and logged none');
 select tests.at('2026-01-05 08:05 Asia/Jerusalem');
 select lives_ok(
   $$ select public.record_restock(stock_item_id => current_setting('test.item')::uuid, quantity => 1) $$,
@@ -182,21 +185,16 @@ select lives_ok(
 select lives_ok(
   $$ select tests.make_schedule(current_setting('test.item')::uuid, times => '{08:00,20:00}') $$,
   'the owner can save a Dose Schedule');
-select results_eq(
-  $$ select status::text from public.take_doses(array[current_setting('test.dose')::uuid]) $$,
-  $$ values ('taken') $$,
-  'the owner can take a Dose with All taken'
-);
-select lives_ok(
-  $$ select public.set_dose_status(current_setting('test.dose')::uuid, 'pending') $$,
-  'the owner can confirm a Dose');
+select is(
+  tests.answer(current_setting('test.dose')::uuid, 'taken') ->> 'outcome', 'saved',
+  'the owner can answer a Dose');
 select results_eq(
   $$ select quantity from public.stock_items where id = current_setting('test.item')::uuid $$,
-  $$ values (20::numeric) $$,
+  $$ values (19::numeric) $$,
   'the owner''s RPCs keep quantity in step'
 );
-select lives_ok(
-  $$ select public.log_as_needed_dose(current_setting('test.as_needed')::uuid, 1) $$,
+select is(
+  tests.log_as_needed(current_setting('test.as_needed')::uuid) ->> 'outcome', 'saved',
   'the owner can log an As Needed Dose');
 select results_eq(
   $$ select archived_at from public.archive_stock_item(current_setting('test.item')::uuid) $$,

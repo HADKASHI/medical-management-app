@@ -13,7 +13,7 @@ select tests.make_schedule(tests.make_stock_item(name => 'Medication B', quantit
 -- A Dose already taken counts for nothing.
 select tests.make_schedule(tests.make_stock_item(name => 'Medication C'), times => '{07:00}');
 select tests.tick_at('2026-01-05 07:00 Asia/Jerusalem');
-select public.set_dose_status((select id from public.doses), 'taken');
+select tests.answer((select id from public.doses), 'taken');
 select tests.tick_at('2026-01-05 08:00 Asia/Jerusalem');
 
 -- The stranger's own pending Dose is not the owner's badge.

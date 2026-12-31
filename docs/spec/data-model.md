@@ -124,13 +124,13 @@ If two Dose Times of one version fall on the same instant (a spring-forward time
 | answered_at | timestamptz, null | the tap time of the Answer in force; null while *pending* or *missed* |
 | status_changed_at | timestamptz | when the row changed, by the server's clock |
 
-The owner may change a Dose's status only along these transitions: `pending` → `taken` or `skipped`, `skipped` → `taken`, `missed` → `taken` (a late fix) and `taken` → `pending` (undo of a just-taken Dose). A `skipped` or `missed` Dose is never reopened to `pending`, and only the confirmation window sets `missed`. An As Needed Dose can be logged only for an unarchived medication whose Dose Schedule version in force today is `as_needed`.
+The owner changes a Dose's status only by an [Answer](#answers), which makes a `pending` Dose `taken` or `skipped` and a `missed` one `taken` (a late fix), or `skipped` if it was tapped within the confirmation window. An answered Dose changes between `taken` and `skipped` only when an Answer with an earlier tap time arrives. No Dose is ever reopened to `pending`, and only the confirmation window sets `missed`. An As Needed Dose can be logged only for a medication that was unarchived, with an `as_needed` Dose Schedule version in force, at the tap time.
 
 Moving into or out of `taken` (including a late fix from `missed`) changes `stock_items.quantity` by `amount`, unless a later Stock Count already covers it ([Answers](#answers)). A Dose becomes `missed` when its confirmation window passes; the window is set in [alert-rules.md](alert-rules.md): the earlier of 24 hours after `due_at` or the next Dose of the same Stock Item.
 
 ### Answers
 
-An Answer is the owner's Taken or Skip for a Dose, or an As Needed log, with the moment they tapped. The device queues and sends them ([stack.md](stack.md#offline-dose-logging)); the database applies these rules ([ADR 0006](../adr/0006-offline-dose-logging.md)). Scheduled Doses go through `answer_dose()` and As Needed ones through `answer_as_needed_dose()`. The older `set_dose_status()`, `take_doses()` and `log_as_needed_dose()` stay for app versions from before the queue and use the server's time.
+An Answer is the owner's Taken or Skip for a Dose, or an As Needed log, with the moment they tapped. The device queues and sends them ([stack.md](stack.md#offline-dose-logging)); the database applies these rules ([ADR 0006](../adr/0006-offline-dose-logging.md)). Scheduled Doses go through `answer_dose()` and As Needed ones through `answer_as_needed_dose()`.
 
 - **Tap time:** used for `taken_at` and `answered_at`. A tap time in the future becomes the server's time.
 - **Which Dose:** a scheduled Dose is found by its Dose Schedule version and `due_at`, which are unique together. An As Needed Dose takes the Answer's id as its own.

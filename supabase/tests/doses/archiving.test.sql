@@ -14,7 +14,7 @@ select tests.make_schedule(current_setting('test.other')::uuid, times => '{08:00
 select tests.tick_at('2026-01-05 12:00 Asia/Jerusalem');
 
 select tests.at('2026-01-05 12:05 Asia/Jerusalem');
-select public.set_dose_status(
+select tests.answer(
   dose_id => (select id from public.doses
               where stock_item_id = current_setting('test.item')::uuid
                 and due_at = '2026-01-05 08:00+02'),
