@@ -50,8 +50,8 @@ returns void
 language sql
 as $$ select tests.as_user('00000000-0000-4000-8000-00000000000a', 'user@example.com', 'aal1') $$;
 
--- Another signed-in user with full aal2. Sign-up is off, so this models a
--- leaked account or a misconfiguration.
+-- Another owner, signed in with full aal2: must never reach the first one's
+-- data.
 create or replace function tests.as_stranger()
 returns void
 language sql

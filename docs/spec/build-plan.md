@@ -14,7 +14,7 @@ How the spec is turned into build work, decided in [Slice the spec into build is
 |---|---|
 | `build` | every build issue |
 | `phase:a` … `phase:d` | exactly one per issue |
-| `owner-task` | manual checklists only the owner can do (sign-ups, purchases, keys); body is **Checklist** + **Unblocks** |
+| `owner-task` | manual checklists only the project admin can do (sign-ups, purchases, keys); body is **Checklist** + **Unblocks** |
 
 There are no phase issues, milestones or size labels.
 

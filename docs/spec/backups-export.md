@@ -1,6 +1,6 @@
 # Backups and data export
 
-How the owner's data is backed up, restored and exported, decided in [Backups and data export](https://github.com/HADKASHI/medical-management-app/issues/13). It builds on the facts in [What does Supabase Free provide for data protection and recovery?](https://github.com/HADKASHI/medical-management-app/issues/12): Supabase Free has no backups you can download, and deleting a project is irreversible. Terms follow [GLOSSARY.md](../../GLOSSARY.md); the stack is in [stack.md](stack.md), and the privacy rules are in [privacy-security.md](privacy-security.md).
+How every owner's data is backed up, restored and exported, decided in [Backups and data export](https://github.com/HADKASHI/medical-management-app/issues/13). It builds on the facts in [What does Supabase Free provide for data protection and recovery?](https://github.com/HADKASHI/medical-management-app/issues/12): Supabase Free has no backups you can download, and deleting a project is irreversible. Terms follow [GLOSSARY.md](../../GLOSSARY.md); the stack is in [stack.md](stack.md), and the privacy rules are in [privacy-security.md](privacy-security.md).
 
 ```mermaid
 flowchart LR
@@ -38,7 +38,7 @@ The workflow uses `supabase db dump --db-url "$SUPABASE_DB_URL"` through the **s
 1. roles (`--role-only`),
 2. the `public` and `app` schemas (`supabase db dump` with no flags),
 3. their data (`--data-only --use-copy -s public,app`),
-4. the owner's **`auth.users` row**, so the data can be restored under the same user id that RLS checks (`auth.uid()`). It is written by `psql` as an insert of the columns the target's `auth.users` has, so it loads into any Supabase Auth version; a data dump of the `auth` schema would also carry sessions and TOTP factors.
+4. **every account's `auth.users` row**, so the data can be restored under the same user ids that RLS checks (`auth.uid()`). Each is written by `psql` as an insert of the columns the target's `auth.users` has, so they load into any Supabase Auth version; a data dump of the `auth` schema would also carry sessions and TOTP factors.
 
 It also carries what a restore needs and `supabase db dump` leaves out:
 
@@ -47,13 +47,13 @@ It also carries what a restore needs and `supabase db dump` leaves out:
 
 The **pg_cron job is not in the dump** (it lives in the `cron` schema), and `app.sender_config` **is**, still pointing at the project the dump came from. The runbook handles both.
 
-Everything is concatenated and gzipped into one file. Infrastructure tables (outbox, heartbeat, push subscriptions) are included, because leaving them out costs more effort than including them. **TOTP factors (`auth.mfa_factors`) are not included**: after a restore, the owner enrolls TOTP again. There is no Supabase Storage to back up, because the data model has no files.
+Everything is concatenated and gzipped into one file. Infrastructure tables (outbox, heartbeat, push subscriptions) are included, because leaving them out costs more effort than including them. **TOTP factors (`auth.mfa_factors`) are not included**: after a restore, each owner enrolls TOTP again. There is no Supabase Storage to back up, because the data model has no files.
 
 ### Encryption
 
 - The dump is encrypted **on the runner** with **[age](https://age-encryption.org)** to a public-key recipient before anything is written to the repo. The plaintext never leaves the runner.
 - The **age public key** lives in the backups repo as plain text. It is safe to publish.
-- The **age private key** is **never in GitHub**. It is kept in two offline copies: a secure note in the owner's password manager, and a printed copy at home stored alongside the backup TOTP factor ([privacy-security.md](privacy-security.md#auth)). Losing both makes every backup useless.
+- The **age private key** is **never in GitHub**. It is kept in two offline copies: a secure note in the project admin's password manager, and a printed copy at home stored alongside the backup TOTP factor ([privacy-security.md](privacy-security.md#auth)). Losing both makes every backup useless.
 
 ### Retention
 
@@ -69,8 +69,8 @@ Before committing, the job starts a **throwaway Postgres service container** (sa
 
 ## Noticing a failure
 
-- **GitHub's failed-workflow email** to the owner covers a run that fails.
-- **Overdue banner** covers runs that stop happening. A successful run ends by calling the `record_backup()` RPC, which sets `last_backup_at` in a single-row `backup_status` infrastructure table. Settings shows **"Last backup: <date>"**, and the app shows a **"Backup overdue"** banner when `last_backup_at` is more than 3 days old, using the same pattern as "Delivery problems".
+- **GitHub's failed-workflow email** to the project admin covers a run that fails.
+- **Overdue banner** covers runs that stop happening. A successful run ends by calling the `record_backup()` RPC, which sets `last_backup_at` in a single-row `backup_status` infrastructure table. Settings shows **"Last backup: <date>"**, and the app shows a **"Backup overdue"** banner when `last_backup_at` is more than 3 days old, using the same pattern as "Delivery problems". One backup covers all accounts, so every owner sees both.
 
 ## Restore runbook
 
@@ -93,7 +93,7 @@ On Windows, use **Git Bash**, not PowerShell or Command Prompt. `psql` comes wit
 
    Stop if that line is missing: an empty file would "load" without an error, and a dump from before that line was added restores with [too many permissions](#contents).
 
-3. Load it. It holds roles, schema, permissions and data as of that day, and the owner's `auth.users` row goes in with its original id. It is one transaction, so a failure leaves nothing behind.
+3. Load it. It holds roles, schema, permissions and data as of that day, and every account's `auth.users` row goes in with its original id. It is one transaction, so a failure leaves nothing behind.
 
    ```sh
    psql "$DB" -X -q -o /dev/null -v ON_ERROR_STOP=1 --single-transaction -f restore.sql && echo LOADED
@@ -109,7 +109,7 @@ On Windows, use **Git Bash**, not PowerShell or Command Prompt. `psql` comes wit
    pnpm supabase db push --db-url "$DB"
    ```
 
-5. Turn off public sign-ups (Authentication → Sign In / Providers), sign in with the usual email and password, and **enroll TOTP again** (both factors).
+5. Turn off public sign-ups (Authentication → Sign In / Providers), sign in with the usual email and password, and **enroll TOTP again** (both factors). Every other owner does the same at their next sign-in, once step 6 is done.
 6. Point the app at the new project: frontend env vars, Edge Function secrets, the keepalive Worker's secrets, `SUPABASE_DB_URL` in the backups repo, and the GitHub Actions secrets in this repo. Redeploy the functions. Then, in the SQL editor, set the sender and start the per-minute job, which the dump doesn't include:
 
    ```sql
@@ -129,7 +129,7 @@ On Windows, use **Git Bash**, not PowerShell or Command Prompt. `psql` comes wit
 ## Data Export
 
 - **"Export all data"** in Settings downloads one JSON file, `medical-export-YYYY-MM-DD.json`.
-- It is produced by one RPC (`export_all_data()`, `security invoker`, so RLS and the `aal2` rule apply) and saved by the PWA as a file.
+- It is produced by one RPC (`export_all_data()`, `security invoker`, so RLS and the `aal2` rule apply and it holds only the signed-in owner's data) and saved by the PWA as a file.
 - It contains **every domain table**, including Archived items and all history. Infrastructure tables (outbox, heartbeat, push subscriptions, backup status) are left out.
 - Shape:
 
@@ -146,9 +146,9 @@ On Windows, use **Git Bash**, not PowerShell or Command Prompt. `psql` comes wit
   One array per domain table, with rows as stored (UTC timestamps, ids, foreign keys).
 - **No CSV**, and **no import**. Restoring is done from a backup, using the runbook. Readable summaries for people belong to the reports.
 
-## Owner checklist
+## Admin checklist
 
-Added to the [stack owner checklist](stack.md#owner-checklist-purchases-and-sign-ups):
+For the project admin, added to the [stack admin checklist](stack.md#admin-checklist-purchases-and-sign-ups):
 
 1. Create the **private** repo `medical-management-backups`.
 2. Generate an **age key pair**: commit the public key to that repo, and store the private key as a password-manager note plus a printed copy.

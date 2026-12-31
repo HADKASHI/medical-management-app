@@ -15,7 +15,9 @@ Constraints from the iPhone push research: iOS web push has **no action buttons*
 
 The Alerts list is the source of truth for Alerts; pushes only point at it, so a lost or swiped push loses nothing.
 
-## Settings (app-wide)
+## Settings
+
+Each owner has their own values, which apply to all their items.
 
 | setting | default |
 |---|---|

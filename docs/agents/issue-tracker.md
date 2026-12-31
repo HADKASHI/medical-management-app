@@ -48,6 +48,6 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 ## This repo
 
 - **`gh`** may not be on PATH; if not, use `"/c/Program Files/GitHub CLI/gh.exe"`.
-- **Build work** is issues labelled `build` plus one of `phase:a`…`phase:d`, with `owner-task` for steps only the owner can do. Order comes from native blocked-by links. New build issues use `.github/ISSUE_TEMPLATE/build-slice.md`.
+- **Build work** is issues labelled `build` plus one of `phase:a`…`phase:d`, with `owner-task` for steps only the project admin can do. Order comes from native blocked-by links. New build issues use `.github/ISSUE_TEMPLATE/build-slice.md`.
 - **The planning map** is issue #1 (`wayfinder:map`). Its tickets are worked by the `wayfinder-ticket` skill; `/wayfinder-sessions` starts them as parallel sessions.
 - **Public repo:** made-up examples only in issues and comments.
