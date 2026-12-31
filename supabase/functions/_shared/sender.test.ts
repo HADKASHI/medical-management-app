@@ -185,7 +185,7 @@ describe('drainOutbox: invite', () => {
     to: 'user@example.com',
     uid: 'invite-uid-1',
     sequence: 0,
-    summary: 'Personal appointment',
+    summary: 'Physiotherapy',
     starts_at: '2026-03-12T07:40:00Z',
     ends_at: '2026-03-12T09:15:00Z',
     dtstamp: '2026-03-10T07:00:00Z',

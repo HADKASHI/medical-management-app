@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import type { Authorization } from '@/features/authorizations/authorizations';
 import { authorizationTitle } from '@/features/authorizations/labels';
 import type { AppointmentInput } from './appointments';
@@ -28,6 +28,7 @@ export function AppointmentForm({
   submitting?: boolean;
   onSubmit: (input: AppointmentInput) => void;
 }) {
+  const titleHintId = useId();
   const [title, setTitle] = useState(initial?.title ?? '');
   const { startsAt, endsAt, changeStart, changeEnd } = useAppointmentTimes(initial);
   const [provider, setProvider] = useState(initial?.provider ?? '');
@@ -67,10 +68,22 @@ export function AppointmentForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      <Label>
-        Title
-        <Input required value={title} onChange={(e) => setTitle(e.target.value)} />
-      </Label>
+      <div className="space-y-1.5">
+        <Label>
+          Title
+          <Input
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            aria-describedby={sendToWork ? titleHintId : undefined}
+          />
+        </Label>
+        {sendToWork && (
+          <p id={titleHintId} className="text-sm text-muted-foreground">
+            Shown on your work calendar.
+          </p>
+        )}
+      </div>
       <Label>
         Start
         <Input

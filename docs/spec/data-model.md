@@ -166,7 +166,7 @@ Example: 30 pills of Medication A. One is taken offline at 08:00, 29 are counted
 | column | type | notes |
 |---|---|---|
 | id | uuid | |
-| title | text | real title; app-only |
+| title | text | also shown on the Work Calendar Invite |
 | starts_at | timestamptz | |
 | ends_at | timestamptz | |
 | provider | text, null | |
@@ -181,10 +181,11 @@ Example: 30 pills of Medication A. One is taken offline at 08:00, 29 are counted
 | invite_uid | text | stable iCalendar UID for the Work Calendar Invite |
 | invite_sequence | int, default 0 | increased on every update or cancellation sent |
 | on_work_calendar | bool, default false | the work calendar holds its event: the last invite sent was a REQUEST |
+| last_invite_title | text, null | the title the last REQUEST showed; a CANCEL repeats it. "Personal appointment" for Appointments from before [ADR 0008](../adr/0008-invites-carry-the-title.md) |
 
-Status is derived: *cancelled* if `cancelled_at` is set, otherwise *done* once `ends_at` has passed, otherwise *scheduled*. The Work Calendar Invite always uses the neutral title "Personal appointment" and blocks `starts_at − buffer_before` to `ends_at + buffer_after`. Invites follow the Appointment ([#38](https://github.com/HADKASHI/medical-management-app/issues/38)), and need `settings.work_calendar_email`:
+Status is derived: *cancelled* if `cancelled_at` is set, otherwise *done* once `ends_at` has passed, otherwise *scheduled*. The Work Calendar Invite shows the Title (line breaks as spaces, cut to 200 characters) and blocks `starts_at − buffer_before` to `ends_at + buffer_after`. Invites follow the Appointment ([#38](https://github.com/HADKASHI/medical-management-app/issues/38)), and need `settings.work_calendar_email`:
 - creating it with `send_to_work_calendar` on sends a REQUEST;
-- while it is on the work calendar, a change to that blocked time sends a REQUEST, and cancelling, deleting or turning `send_to_work_calendar` off sends a CANCEL; other edits send nothing;
+- while it is on the work calendar, a change to that title or blocked time sends a REQUEST, and cancelling, deleting or turning `send_to_work_calendar` off sends a CANCEL with the title last sent; other edits send nothing;
 - turning `send_to_work_calendar` back on sends a REQUEST;
 - a future Appointment that wants to be on the work calendar (toggle on, not cancelled) but is not — e.g. made before the work address was set — is sent a REQUEST when the work address is set (from none) and on any edit while it is set. Past Appointments are never sent retroactively, and changing one address to another resends nothing.
 
@@ -204,7 +205,7 @@ One row per owner, created on the first save; a missing row means the defaults.
 
 ## Write paths
 
-Events are written only through their database functions, never as direct table writes from the client: `doses`, `restocks`, `stock_counts`, `dose_schedules`, `dose_times` and `stock_items` take no direct inserts, updates or deletes (`stock_items.quantity` is set only by `create_stock_item()` and the events that change it). Nor does the client write `authorizations.archived_at`, or `appointments.cancelled_at`, `invite_sequence` and `on_work_calendar` (the last two are set only by the invite triggers). Each of those functions checks that the caller is the row's owner with a TOTP-verified (aal2) session. Every reference between owned rows is a composite `(owner_id, id)` key, so a row can only point at the same owner's row.
+Events are written only through their database functions, never as direct table writes from the client: `doses`, `restocks`, `stock_counts`, `dose_schedules`, `dose_times` and `stock_items` take no direct inserts, updates or deletes (`stock_items.quantity` is set only by `create_stock_item()` and the events that change it). Nor does the client write `authorizations.archived_at`, or `appointments.cancelled_at`, `invite_sequence`, `on_work_calendar` and `last_invite_title` (the last three are set only by the invite triggers). Each of those functions checks that the caller is the row's owner with a TOTP-verified (aal2) session. Every reference between owned rows is a composite `(owner_id, id)` key, so a row can only point at the same owner's row.
 
 ## History and reports
 

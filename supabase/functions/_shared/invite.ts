@@ -12,7 +12,7 @@ export const INVITE_SENDER = 'onboarding@resend.dev';
 
 /**
  * An `invite` row's payload, as app.invite_payload() enqueues it. It holds
- * only what is sent (privacy-security.md): the neutral title, the buffered
+ * only what is sent (privacy-security.md): the title, the buffered
  * times as UTC ISO text, the work address and the iCalendar identity.
  */
 export interface InvitePayload {

@@ -14,6 +14,7 @@ export type Database = {
           id: string;
           invite_sequence: number;
           invite_uid: string;
+          last_invite_title: string | null;
           location: string | null;
           notes: string | null;
           on_work_calendar: boolean;
@@ -36,6 +37,7 @@ export type Database = {
           id?: string;
           invite_sequence?: number;
           invite_uid?: string;
+          last_invite_title?: string | null;
           location?: string | null;
           notes?: string | null;
           on_work_calendar?: boolean;
@@ -56,6 +58,7 @@ export type Database = {
           id?: string;
           invite_sequence?: number;
           invite_uid?: string;
+          last_invite_title?: string | null;
           location?: string | null;
           notes?: string | null;
           on_work_calendar?: boolean;
@@ -669,6 +672,7 @@ export type Database = {
           id: string;
           invite_sequence: number;
           invite_uid: string;
+          last_invite_title: string | null;
           location: string | null;
           notes: string | null;
           on_work_calendar: boolean;
@@ -758,6 +762,7 @@ export type Database = {
           id: string;
           invite_sequence: number;
           invite_uid: string;
+          last_invite_title: string | null;
           location: string | null;
           notes: string | null;
           on_work_calendar: boolean;

@@ -125,9 +125,8 @@ function WorkCalendarSection() {
   return (
     <Section title="Work calendar">
       <p className="text-sm text-muted-foreground">
-        New Appointments with &ldquo;Send to work calendar&rdquo; on are sent to this address as a
-        &ldquo;Personal appointment&rdquo; invite, including the Travel Buffers. Leave it empty to
-        send none.
+        New Appointments with &ldquo;Send to work calendar&rdquo; on are sent to this address as an
+        invite with their Title and time, including the Travel Buffers. Leave it empty to send none.
       </p>
       {settings.isPending && <Loading />}
       {settings.data && (

@@ -68,6 +68,10 @@ jobs:
       - run: pnpm supabase db reset
       - run: pnpm test:db
       - run: pnpm exec playwright install --with-deps chromium
+      # The invite test runs the send-outbox function against a fake Resend.
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.5.6
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()

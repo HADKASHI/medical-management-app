@@ -8,7 +8,7 @@ const request: InvitePayload = {
   to: 'user@example.com',
   uid: '6f1c1f8e-3f0a-4d38-9b52-0d4c5e0a7b11',
   sequence: 0,
-  summary: 'Personal appointment',
+  summary: 'Physiotherapy',
   starts_at: '2026-03-12T07:40:00Z',
   ends_at: '2026-03-12T09:15:00Z',
   dtstamp: '2026-03-10T07:00:00Z',
@@ -38,14 +38,14 @@ async function sendInvite(payload: unknown) {
 }
 
 describe('Work Calendar Invite email', () => {
-  it('the ICS has METHOD:REQUEST, the UID, SEQUENCE 0, the neutral title and buffered times, and no location or description', async () => {
+  it('the ICS has METHOD:REQUEST, the UID, SEQUENCE 0, the title and buffered times, and no location or description', async () => {
     const { sent, recorded } = await sendInvite(request);
 
     expect(recorded[0]).toMatchObject({ outboxId: 'outbox-3', error: null });
     expect(sent).toHaveLength(1);
     const message = sent[0]!;
     expect(message.to).toBe('user@example.com');
-    expect(message.subject).toBe('Personal appointment');
+    expect(message.subject).toBe('Physiotherapy');
     expect(message.attachments).toHaveLength(1);
     const ics = message.attachments![0]!;
     expect(ics.filename).toBe('invite.ics');
@@ -63,7 +63,7 @@ describe('Work Calendar Invite email', () => {
         'DTSTAMP:20260310T070000Z',
         'DTSTART:20260312T074000Z',
         'DTEND:20260312T091500Z',
-        'SUMMARY:Personal appointment',
+        'SUMMARY:Physiotherapy',
         'ORGANIZER:mailto:onboarding@resend.dev',
         'ATTENDEE;RSVP=TRUE:mailto:user@example.com',
         'STATUS:CONFIRMED',
@@ -113,7 +113,7 @@ describe('Work Calendar Invite email', () => {
 
     const message = sent[0]!;
     expect(message.to).toBe('user@example.com');
-    expect(message.subject).toBe('Personal appointment');
+    expect(message.subject).toBe('Physiotherapy');
     const ics = message.attachments![0]!;
     expect(ics.filename).toBe('invite.ics');
     expect(ics.contentType).toBe('text/calendar; charset=UTF-8; method=CANCEL');
@@ -130,7 +130,7 @@ describe('Work Calendar Invite email', () => {
         'DTSTAMP:20260311T080000Z',
         'DTSTART:20260312T074000Z',
         'DTEND:20260312T091500Z',
-        'SUMMARY:Personal appointment',
+        'SUMMARY:Physiotherapy',
         'ORGANIZER:mailto:onboarding@resend.dev',
         'ATTENDEE;RSVP=TRUE:mailto:user@example.com',
         'STATUS:CANCELLED',
