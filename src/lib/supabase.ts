@@ -1,6 +1,7 @@
 import {
   createClient,
   isAuthRetryableFetchError,
+  isAuthSessionMissingError,
   type SupabaseClient,
 } from '@supabase/supabase-js';
 import type { Database } from './database.types';
@@ -45,4 +46,14 @@ export async function currentAuthStep(): Promise<AuthStep> {
     return 'done';
   }
   return data.nextLevel === 'aal2' ? 'totp' : 'enrol';
+}
+
+/**
+ * Whether a failed auth call means the session has ended, so the user must sign
+ * in again. The client doesn't always drop a session the server has revoked:
+ * reading the user does (later calls then fail in other ways), but the MFA calls
+ * only return the error. A lost connection doesn't count.
+ */
+export async function sessionHasEnded(error: unknown): Promise<boolean> {
+  return isAuthSessionMissingError(error) || (await currentAuthStep()) === 'password';
 }

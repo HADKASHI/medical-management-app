@@ -1,7 +1,7 @@
 import { HeartPulse } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { currentAuthStep, getSupabase, type AuthStep } from '@/lib/supabase';
+import { currentAuthStep, getSupabase, sessionHasEnded, type AuthStep } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
@@ -38,17 +38,26 @@ export function SignInPage() {
     else setStep(next);
   }
 
-  const run = useCallback(async (action: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await action();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong');
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+  const run = useCallback(
+    async (action: () => Promise<void>) => {
+      setBusy(true);
+      setError(null);
+      try {
+        await action();
+      } catch (e) {
+        // The steps after the password need its session: without one, start over.
+        if (step !== 'password' && (await sessionHasEnded(e))) {
+          setStep('password');
+          setError('Your session has ended. Sign in again.');
+        } else {
+          setError(e instanceof Error ? e.message : 'Something went wrong');
+        }
+      } finally {
+        setBusy(false);
+      }
+    },
+    [step],
+  );
 
   return (
     <div className="min-h-dvh px-[env(safe-area-inset-left)] pt-[max(3rem,env(safe-area-inset-top))] pb-[env(safe-area-inset-bottom)]">
