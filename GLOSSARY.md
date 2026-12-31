@@ -21,7 +21,7 @@ A medication or medical supply the owner keeps on hand, counted in a single **Un
 _Avoid_: Medication (for the general entity), product, supply item, drug
 
 **Kind**:
-Whether a **Stock Item** is a *medication* (may have a strength, e.g. "50 mg") or a *supply* (bandages, test strips, syringes; no strength). Both are scheduled and used the same way. Chosen when the item is created and never changed.
+Whether a **Stock Item** is a *medication* (may have a strength, e.g. "50 mg") or a *supply* (bandages, test strips, syringes; no strength). Both are scheduled the same way, but differ in what happens to a **Dose** nobody answers. Chosen when the item is created and never changed.
 _Avoid_: Type, category
 
 **Unit**:
@@ -33,7 +33,7 @@ The quantity at or below which a **Stock Item** is considered running out.
 _Avoid_: Minimum, reorder point
 
 **Run-Out Date**:
-The estimated first day a medication's stock can no longer fully cover its use: its next scheduled **Dose**, or for an **As Needed** medication its recent average use. Counted against zero, not the **Low-Stock Threshold**. Supplies have none.
+The estimated first day a **Stock Item**'s stock can no longer fully cover its use: its next scheduled **Dose**, or for an **As Needed** item its recent average use. Counted against zero, not the **Low-Stock Threshold**.
 _Avoid_: Expiry, depletion date, days left (for the term itself)
 
 **Pack Size**:
@@ -67,11 +67,15 @@ One due or logged use of a **Stock Item**, a medication or a supply, with an amo
 _Avoid_: Intake, administration
 
 **Missed**:
-A **Dose** not confirmed within its **Confirmation Window**; it can still be changed to *taken* later.
+A medication's **Dose** not confirmed within its **Confirmation Window**; it can still be changed to *taken* later. A supply's Dose is never missed.
 _Avoid_: Overdue, forgotten
 
+**Automatically Taken**:
+A supply's **Dose** not confirmed within its **Confirmation Window**: assumed used at the time it was due, so it counts as *taken* and reduces stock.
+_Avoid_: Auto-confirmed, assumed dose
+
 **Confirmation Window**:
-How long a *pending* **Dose** waits to be confirmed before it becomes **Missed**.
+How long a *pending* **Dose** waits to be confirmed before it becomes **Missed** (a medication) or **Automatically Taken** (a supply).
 _Avoid_: Grace period, timeout
 
 **Answer**:
