@@ -1,6 +1,6 @@
 # Medical Management App
 
-Personal medication, authorization and appointment tracker (iPhone PWA). Specs live in `docs/spec/`, terms in `GLOSSARY.md`, decisions in `docs/adr/`.
+Personal medication, authorization and appointment tracker (iPhone PWA). Several people can each have an account, and each sees only their own data ([ADR 0007](docs/adr/0007-separate-accounts-no-sharing.md)). Specs live in `docs/spec/`, terms in `GLOSSARY.md`, decisions in `docs/adr/`.
 
 **This repo is public:** only made-up examples ("Medication A, 30 pills", `user@example.com`) in code, fixtures, issues and commits. No real medical data, employer name, real email addresses or secrets.
 

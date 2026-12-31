@@ -135,10 +135,10 @@ order by f.oid::regprocedure::text;
 commit;
 SQL
 
-# The owner's auth.users row (sign-up is off, so the only row), so the data is
-# restored under the same user id that RLS checks. Written as an insert that
-# fills only the columns the target's auth.users has and doesn't generate, so
-# it loads into any Supabase Auth version. TOTP factors are left out.
+# Every account's auth.users row, so the data is restored under the same user
+# ids that RLS checks. Each is written as an insert that fills only the columns
+# the target's auth.users has and doesn't generate, so it loads into any
+# Supabase Auth version. TOTP factors are left out.
 live_psql >"$work/3-auth-users.sql" <<'SQL'
 select format(
   $f$do $restore$

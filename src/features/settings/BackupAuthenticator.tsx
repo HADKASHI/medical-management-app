@@ -12,8 +12,8 @@ import { Loading, Section } from '@/components/Page';
 
 /**
  * The second, backup TOTP factor, saved offline. Sign-in accepts a code from
- * either factor. If both are lost, the owner removes a factor in the Supabase
- * dashboard.
+ * either factor. If both are lost, the project admin removes them in the
+ * Supabase dashboard.
  */
 export function BackupAuthenticator() {
   const factors = useVerifiedFactorCount();

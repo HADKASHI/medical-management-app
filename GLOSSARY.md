@@ -1,8 +1,18 @@
 # Medical Management
 
-One person's medication and supply stock, the authorizations that let them get it, and their medical appointments.
+Each person's own medication and supply stock, the authorizations that let them get it, and their medical appointments.
 
 ## Language
+
+### People
+
+**Owner**:
+The signed-in person whose data it is. Each account has one, and an owner sees only their own data.
+_Avoid_: User, patient
+
+**Project Admin**:
+Whoever runs the hosted services behind the app and adds accounts. Not a role in the app: there is no admin screen.
+_Avoid_: Owner (for this meaning)
 
 ### Stock
 
@@ -129,7 +139,7 @@ _Avoid_: Digest time, notification time
 ### Data
 
 **Backup**:
-A daily encrypted copy of all the owner's data, kept outside the app so it can be restored if the app's data is lost.
+A daily encrypted copy of every **Owner**'s data, kept outside the app so it can be restored if the app's data is lost.
 _Avoid_: Snapshot, dump (for the general term)
 
 **Data Export**:

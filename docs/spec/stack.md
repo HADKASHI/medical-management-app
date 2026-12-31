@@ -64,7 +64,7 @@ flowchart LR
 ## Frontend
 
 - **React + Vite SPA in TypeScript.** Builds to static files; Supabase is the only backend, so there is no server rendering.
-- **Data access:** the client calls Supabase directly with `supabase-js`. Row-level security limits every row to the owner's user id. Database types are generated with `supabase gen types typescript` and committed.
+- **Data access:** the client calls Supabase directly with `supabase-js`. Row-level security limits every row to its owner's user id. Database types are generated with `supabase gen types typescript` and committed.
 - **Caching:** TanStack Query, with the query cache persisted to IndexedDB.
 - **Offline:** the app shell is precached and the last-fetched data stays visible for 7 days after the last connection. Doses can be logged ([Offline Dose logging](#offline-dose-logging)); every other change (Snooze, Restock, Stock Count, edits) needs the network and is disabled under an "Offline" banner.
 - **Service worker:** written by us, built with `vite-plugin-pwa` in `injectManifest` mode. It holds the Workbox precache plus `push` and `notificationclick` handlers (the fallback for clients without Declarative Web Push). Tapping a reminder opens its confirm screen (e.g. `/reminders/<id>`) with Taken / Snooze, since iOS has no notification action buttons.
@@ -129,16 +129,16 @@ Not part of the domain model; owned by the stack.
 
 - Standard Web Push with VAPID, sent by the sender Edge Function using **`@negrel/webpush`** (Deno-native, Web Crypto). Fallback: `npm:web-push`. Confirm with a small spike at the start of the build.
 - **Declarative Web Push** payload format (iOS 18.4+ shows it without running the service worker); the service worker handles the same payload on older clients and desktop.
-- Each reminder goes to **every** stored subscription. Headers: `Urgency: high`, a short `TTL`. A `404` or `410` response deletes the subscription.
+- Each reminder goes to **every** stored subscription of its owner. Headers: `Urgency: high`, a short `TTL`. A `404` or `410` response deletes the subscription.
 - Settings has a **"Send test notification"** button.
 - **Outbox contract** ([#34](https://github.com/HADKASHI/medical-management-app/issues/34)): SQL enqueues with `app.enqueue_push(owner, title, body, url)` (payload `{title, body, url}`, `url` an app path) or `app.enqueue(owner, 'invite', payload)`. The sender claims rows with `claim_outbox()` and reports each with `record_outbox_result()`; a failed row is retried after 1, 2, 4 and 8 minutes and is permanently failed after 5 attempts, which shows the "Delivery problems" banner. The sender turns a push row into `{"web_push": 8030, "notification": {title, body, navigate, tag}}`, where `navigate` is the app path on the origin saved with each subscription and `tag` is the outbox id, so a retry replaces rather than duplicates.
-- **Calling the sender:** the per-minute job posts to the URL in `app.sender_config` (empty by default, so local stacks never call out). After the first deploy the owner sets it once in the SQL editor: `insert into app.sender_config (url, auth_header) values ('https://<project-ref>.supabase.co/functions/v1/send-outbox', 'Bearer <SEND_OUTBOX_TOKEN>');`. The function runs with `verify_jwt = false` and checks that header itself against its `SEND_OUTBOX_TOKEN` secret, so it needs no Supabase JWT (the legacy anon key is being retired in early 2027). It reaches the database with the project's default secret key (`SUPABASE_SECRET_KEYS`, injected by Supabase), falling back to the legacy service role key.
+- **Calling the sender:** the per-minute job posts to the URL in `app.sender_config` (empty by default, so local stacks never call out). After the first deploy the project admin sets it once in the SQL editor: `insert into app.sender_config (url, auth_header) values ('https://<project-ref>.supabase.co/functions/v1/send-outbox', 'Bearer <SEND_OUTBOX_TOKEN>');`. The function runs with `verify_jwt = false` and checks that header itself against its `SEND_OUTBOX_TOKEN` secret, so it needs no Supabase JWT (the legacy anon key is being retired in early 2027). It reaches the database with the project's default secret key (`SUPABASE_SECRET_KEYS`, injected by Supabase), falling back to the legacy service role key.
 - Which reminders exist, and when they repeat, is decided in [Alert rules](https://github.com/HADKASHI/medical-management-app/issues/7).
 
 ### Invite email
 
 - iMIP invites (per [ADR 0001](../adr/0001-work-calendar-via-email-invites.md)) sent by the sender Edge Function through the **Resend HTTP API** (Edge Functions block outbound SMTP).
-- **Sender:** `onboarding@resend.dev`, Resend's built-in sender, with no domain of our own ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)). It only delivers to the Resend account's own address, so the Resend account is registered on the owner's **work address**.
+- **Sender:** `onboarding@resend.dev`, Resend's built-in sender, with no domain of our own ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)). It only delivers to the Resend account's own address, so the Resend account is registered on the **work address** that gets the invites. In practice only one account can use invites: any owner can save an address in Settings, but sending to another one fails and shows as "Delivery problems". Reaching more addresses needs a domain of our own.
 - **Message shape** (proven in work Outlook, [#33](https://github.com/HADKASHI/medical-management-app/issues/33)): a short text body plus the attachment `invite.ics` with `content_type: text/calendar; charset=UTF-8; method=REQUEST` (or `method=CANCEL`). The ICS has `ORGANIZER` = the sender, one `ATTENDEE` (the work address, `RSVP=TRUE`), the stable `UID`, `SEQUENCE`, `DTSTAMP`, `DTSTART`/`DTEND` in UTC, `STATUS` and `TRANSP:OPAQUE`.
 - **Work address:** the owner sets it in Settings (`settings.work_calendar_email`); no invite is enqueued while it is empty or the Appointment's `send_to_work_calendar` is off. Setting it sends a REQUEST for every future Appointment that wants to be on the work calendar and is not yet ([data-model.md](data-model.md#appointments)).
 - **Invite rows** ([#37](https://github.com/HADKASHI/medical-management-app/issues/37)): `app.invite_payload(appointment, method)` builds the payload `{method, to, uid, sequence, summary, starts_at, ends_at, dtstamp}` (times UTC ISO text, already widened by the Travel Buffers; `summary` always "Personal appointment"), and creating an Appointment enqueues it with `METHOD:REQUEST`. Updates and cancellations ([#38](https://github.com/HADKASHI/medical-management-app/issues/38)) reuse it: moving the blocked time enqueues a REQUEST with the same UID and `SEQUENCE`+1; cancelling, deleting or opting out enqueues a CANCEL (`STATUS:CANCELLED`, `method=CANCEL`). The sender turns the row into the email with `inviteMessage()` / `buildIcs()` in `supabase/functions/_shared/invite.ts`.
@@ -158,11 +158,22 @@ Supabase Vault is not used: with Graph ruled out there are no runtime-issued tok
 
 ### Auth
 
-- **Supabase Auth, email + password.** The owner's account is created once, then **public sign-up is disabled** in the project settings.
-- Every table has RLS policies allowing only the owner's `auth.uid()`.
+- **Supabase Auth, email + password.** **Public sign-up is disabled** in the project settings; the project admin [adds each account](#adding-an-account).
+- Every table has RLS policies allowing only the row owner's `auth.uid()`.
 - Long-lived sessions (refresh token in the PWA's storage). Password reset by email is the recovery path. The password lives in iCloud Keychain.
 - No magic links: on iPhone the link opens in Safari, which does not share storage with the Home Screen app.
 - **TOTP MFA is enforced** through a restrictive RLS `aal2` policy on every table; see [privacy-security.md](privacy-security.md).
+
+### Adding an account
+
+Several people can each have an account, and each sees only their own data ([ADR 0007](../adr/0007-separate-accounts-no-sharing.md)). The project admin adds one in the Supabase dashboard:
+
+1. Tell the person that the project admin can read their data ([privacy-security.md](privacy-security.md#who-can-see-the-data)).
+2. Go to **Authentication → Users → Add user**, enter their email (e.g. `user@example.com`) and a strong password, and turn on **Auto Confirm User**. Leave public sign-up off.
+3. Give them the app's address and the password privately. The app has no screen for changing the password.
+4. The person signs in. The app shows a QR code and a key to set up their own authenticator, and opens once they enter its code. Then they add a backup authenticator in Settings.
+
+A new account starts empty, with the default settings.
 
 ## Keepalive and monitoring
 
@@ -171,7 +182,7 @@ Free projects pause after 7 days of low activity, and a paused project silently 
 **What counts as activity** ([Supabase: free project pausing](https://supabase.com/docs/guides/platform/free-project-pausing)): Supabase looks for "user database activity", and says that typically a few user requests to the database each day keep a project active, for example API calls or a visit to the project in the dashboard. It does not say whether pg_cron counts. We assume it does not, because it runs inside the database, so the Worker's REST call is the traffic that keeps the project awake until the app is in daily use.
 
 1. The per-minute pg_cron job writes the `heartbeat` row.
-2. A **Cloudflare Worker on an hourly Cron Trigger** (`workers/keepalive`) calls a small Supabase endpoint through the REST API (24 requests a day) that runs a real query and returns the heartbeat's age. On an error or a heartbeat older than 10 minutes, it emails the owner through Resend, once per run while the problem lasts (at most 24 a day, inside Resend's free daily limit). With the test sender ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)) the alert can only go to the work address.
+2. A **Cloudflare Worker on an hourly Cron Trigger** (`workers/keepalive`) calls a small Supabase endpoint through the REST API (24 requests a day) that runs a real query and returns the heartbeat's age. On an error or a heartbeat older than 10 minutes, it emails the Resend account's own address, once per run while the problem lasts (at most 24 a day, inside Resend's free daily limit). With the test sender ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)) that is the work address, the only one it can reach.
 3. Supabase's own pause-warning email is the last-resort alarm. If it arrives anyway: visit the project in the dashboard (or run any query in the SQL editor) to generate activity right away, then check that the Worker is running.
 
 A scheduled GitHub Action is **not** used: GitHub disables scheduled workflows in repos with no activity for 60 days.
@@ -216,25 +227,25 @@ GitHub Actions:
 - **On push to `main`:** `supabase db push` (migrations), `supabase functions deploy`, `wrangler deploy` for the keepalive Worker.
 - **Frontend:** built and deployed by Cloudflare's own GitHub integration on push to `main`, with preview deployments for PRs.
 
-## Owner checklist (purchases and sign-ups)
+## Admin checklist (purchases and sign-ups)
 
-Done by the owner in [#26](https://github.com/HADKASHI/medical-management-app/issues/26), [#28](https://github.com/HADKASHI/medical-management-app/issues/28) and [#33](https://github.com/HADKASHI/medical-management-app/issues/33). Nothing was bought: there is no domain ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)).
+Done by the project admin in [#26](https://github.com/HADKASHI/medical-management-app/issues/26), [#28](https://github.com/HADKASHI/medical-management-app/issues/28) and [#33](https://github.com/HADKASHI/medical-management-app/issues/33). Nothing was bought: there is no domain ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)).
 
-1. **Supabase:** a free project in **Frankfurt (`eu-central-1`)**; the owner's user is created and public sign-ups are off.
+1. **Supabase:** a free project in **Frankfurt (`eu-central-1`)**; the first account is created and public sign-ups are off.
 2. **Cloudflare:** an account and an API token for `wrangler`.
 3. **GitHub:** the Actions secrets in the table above; secret scanning and push protection are on.
-4. **Resend:** a free account on the owner's work address, using the test sender; the Copilot calendar instruction in work Outlook is scoped to `onboarding@resend.dev` ([ADR 0001](../adr/0001-work-calendar-via-email-invites.md)).
+4. **Resend:** a free account on the work address that gets the invites, using the test sender; the Copilot calendar instruction in work Outlook is scoped to `onboarding@resend.dev` ([ADR 0001](../adr/0001-work-calendar-via-email-invites.md)).
 5. **VAPID keys:** a key pair in the Supabase Edge Function secrets; the public key is kept for the frontend env.
 6. **2FA:** on for Supabase (through GitHub sign-in), GitHub, Cloudflare, Resend and the personal email used for password reset.
-7. **Backups:** the private `medical-management-backups` repo with `SUPABASE_DB_URL` and the age public key in `age-recipients.txt`; the private key is a password-manager note plus a printed copy ([backups-export.md](backups-export.md#owner-checklist)).
+7. **Backups:** the private `medical-management-backups` repo with `SUPABASE_DB_URL` and the age public key in `age-recipients.txt`; the private key is a password-manager note plus a printed copy ([backups-export.md](backups-export.md#admin-checklist)).
 
-Still to do by the owner, in the production deploy slice ([#27](https://github.com/HADKASHI/medical-management-app/issues/27)) once its wrangler config exists:
+Still to do by the project admin, in the production deploy slice ([#27](https://github.com/HADKASHI/medical-management-app/issues/27)) once its wrangler config exists:
 
 - connect the GitHub repo to Cloudflare for frontend deploys, and set the `VITE_*` build vars;
 - create a second Resend key for the keepalive Worker's secrets.
 
 At go-live:
 
-- enroll two TOTP factors in the app (one kept offline);
-- set iOS Show Previews to When Unlocked for the app ([privacy-security.md](privacy-security.md));
-- run the first restore drill.
+- each owner enrolls two TOTP factors in the app (one kept offline);
+- each owner sets iOS Show Previews to When Unlocked for the app ([privacy-security.md](privacy-security.md));
+- the project admin runs the first restore drill.

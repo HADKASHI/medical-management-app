@@ -1,6 +1,11 @@
 # Privacy and security
 
-Rules for holding the owner's medical data on a hosted service, decided in [Privacy and security rules](https://github.com/HADKASHI/medical-management-app/issues/14). They build on [stack.md](stack.md) and the facts in [What does Supabase Free provide for data protection and recovery?](https://github.com/HADKASHI/medical-management-app/issues/12). Backups and export are in [backups-export.md](backups-export.md).
+Rules for holding each owner's medical data on a hosted service, decided in [Privacy and security rules](https://github.com/HADKASHI/medical-management-app/issues/14). They build on [stack.md](stack.md) and the facts in [What does Supabase Free provide for data protection and recovery?](https://github.com/HADKASHI/medical-management-app/issues/12). Backups and export are in [backups-export.md](backups-export.md).
+
+## Who can see the data
+
+- **Each owner sees only their own data.** Several people can each have an account ([ADR 0007](../adr/0007-separate-accounts-no-sharing.md)). Every row belongs to one owner, and the database gives a session only that owner's rows. There is no sharing and no admin screen.
+- **The project admin can read everyone's data** through the Supabase dashboard, which RLS does not limit. The same holds for whoever takes over that Supabase account ([Admin accounts](#admin-accounts)). Tell each person this before adding their account.
 
 ## Data at rest
 
@@ -10,16 +15,16 @@ Rules for holding the owner's medical data on a hosted service, decided in [Priv
 ## Auth
 
 - **Email + password, plus enforced TOTP MFA.** Every table gets a **restrictive** RLS policy requiring `auth.jwt() ->> 'aal' = 'aal2'`, alongside the owner-only `auth.uid()` policy. A session that has only passed the password step can enroll or verify a factor and do nothing else.
-- **Two TOTP factors:** the main one (iCloud Keychain or an authenticator app) and a backup saved offline. If both are lost, the owner removes the factor in the Supabase dashboard.
+- **Two TOTP factors:** the main one (iCloud Keychain or an authenticator app) and a backup saved offline. If both are lost, the project admin removes the factors in the Supabase dashboard.
 - **Sessions:** long-lived (refresh token in the PWA's storage, default 1-hour JWT). A TOTP code is needed only on a new device or after signing out.
 - **Offline:** an expired JWT that can't be refreshed for lack of a connection keeps the signed-in screens open ([Offline data](#offline-data)). It gives no access to the server.
 - **No in-app lock** (PIN, Face ID or WebAuthn). The device's own passcode and Face ID guard the open app.
-- Public sign-up stays disabled. Supabase's built-in Auth rate limits stay on their defaults.
+- Public sign-up stays disabled; the project admin [adds each account](stack.md#adding-an-account). Supabase's built-in Auth rate limits stay on their defaults.
 
 ## Sign out
 
 - **Any sign-out** clears that device's persisted query cache (IndexedDB) and removes its own `push_subscriptions` row.
-- **"Sign out everywhere"** in Settings: Supabase global sign-out (revokes every refresh token), deletes **all** `push_subscriptions` rows, and clears the local cache. Other devices sign in again and re-subscribe to push the next time they open.
+- **"Sign out everywhere"** in Settings: Supabase global sign-out (revokes every refresh token), deletes **all** the owner's `push_subscriptions` rows, and clears the local cache. Other devices sign in again and re-subscribe to push the next time they open.
 
 - **Unsent Answers:** signing out first tries to send them. If any are left, the app warns "2 unsent Doses will be lost" and lets the owner cancel; going on deletes them. If the session was ended remotely, they stay on the device until the same owner signs in there again, and are never sent for another account.
 
@@ -29,6 +34,7 @@ For [offline Dose logging](stack.md#offline-dose-logging):
 
 - The device keeps the last-fetched data, the next 7 days of Doses, unsent Answers and unread messages about them. The app shows them for 7 days after the last connection.
 - They are protected by the device's passcode and encryption, not encrypted by the app.
+- Signing out clears the saved data, but a session that ended remotely does not. The query cache isn't tied to an account, so if someone else then signs in on that device, they can briefly see the previous owner's data, until it is fetched again. Sign out on a device before another person uses it.
 - Fetching data and sending Answers always need a valid `aal2` session. Offline screens only show what is already on the device.
 
 ## Push payloads (lock screen)
@@ -94,7 +100,7 @@ Production data never goes to the local dev stack, to CI, or to an AI tool's con
 
 ## Admin accounts
 
-Whoever controls these accounts controls the data or its delivery path, so each needs 2FA: **Supabase, GitHub, Cloudflare, Resend**, and the **personal email account** used for password reset. The Resend account is registered on the owner's **work address** ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)), so its recovery depends on the work mailbox. The employer's systems can see Resend's account emails, but never appointment details.
+Whoever controls these accounts controls every owner's data or its delivery path, so each needs 2FA: **Supabase, GitHub, Cloudflare, Resend**, and the **personal email account** used for password reset. The Resend account is registered on the **work address** that gets the invites ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)), so its recovery depends on the work mailbox. The employer's systems can see Resend's account emails, but never appointment details.
 
 ## Threat list
 
@@ -109,11 +115,11 @@ Whoever controls these accounts controls the data or its delivery path, so each 
 | Admin account takeover | 2FA on all admin accounts | recover the account, rotate every secret it held |
 | Shoulder-surfing the lock screen | minimal push text; Show Previews → When Unlocked | none needed |
 | Employer reading the calendar | neutral, detail-free invites | none needed |
-| Work mailbox lost (leaving the job, IT disables it) | invites are only needed while employed | keepalive alerts stop reaching the owner, so Supabase's pause-warning email to the personal address is the remaining alarm; move Resend to a personal address with an own domain if alerts are still wanted |
+| Work mailbox lost (leaving the job, IT disables it) | invites are only needed while employed | keepalive alerts stop arriving, so Supabase's pause-warning email to the project admin is the remaining alarm; move Resend to a personal address with an own domain if alerts are still wanted |
 
 ## Accepted risks
 
-- No field-level encryption: anyone with database access (Supabase staff, a stolen secret key) can read all data.
+- No field-level encryption: anyone with database access (the project admin, Supabase staff, a stolen secret key) can read all data.
 - Supabase staff could access the data under its DPA. There is no published staff-access policy, and there is no SOC 2 report or BAA on Free.
 - No leaked-password check and no session time-box on Free (mitigated by TOTP).
 - Logs are kept for 1 day only, so after-the-fact investigation is limited.

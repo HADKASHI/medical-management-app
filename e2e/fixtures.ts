@@ -24,7 +24,7 @@ const noSession = { auth: { persistSession: false, autoRefreshToken: false } } a
 /**
  * The owner's account on the local stack, set up for each test with a fresh
  * password and one verified TOTP factor. Sign-up is disabled, so it is made
- * with the admin API, as the owner's real account is made once in production.
+ * with the admin API, as the project admin adds each account in production.
  * An existing account is reused rather than deleted, since the owner's rows
  * reference it: data from earlier tests stays, so tests use unique names.
  */

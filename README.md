@@ -1,6 +1,6 @@
 # Medical Management App
 
-A personal app for tracking medication and medical-supply stock, prescriptions and HMO approvals (Form 17 / התחייבויות), and medical appointments, with Outlook calendar sync, push reminders, and history reports.
+An app for tracking your own medication and medical-supply stock, prescriptions and HMO approvals (Form 17 / התחייבויות), and medical appointments, with Outlook calendar sync, push reminders, and history reports. Several people can each have an account; each sees only their own data. The project admin [adds accounts](docs/spec/stack.md#adding-an-account); there is no public sign-up.
 
 See [docs/PRD.md](docs/PRD.md) for the product requirements (Hebrew).
 
