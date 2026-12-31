@@ -9,7 +9,7 @@ export type DoseSchedulePattern = Database['public']['Enums']['dose_schedule_pat
 /** One Dose Time: an Asia/Jerusalem wall-clock time ("08:00") and the Units taken then. */
 export type DoseTimeInput = { time_of_day: string; amount: number };
 
-/** What the owner enters to save a new version of a medication's Dose Schedule. */
+/** What the owner enters to save a new version of a Stock Item's Dose Schedule. */
 export type DoseScheduleInput = {
   pattern: DoseSchedulePattern;
   times: DoseTimeInput[];

@@ -73,8 +73,8 @@ $$;
 -- cares about, and return its id. plpgsql so they bind late to the schema.
 
 -- A Stock Item for the signed-in user, inserted behind create_stock_item() (the
--- client can't insert it directly), so a medication made here has no Dose
--- Schedule until tests.make_schedule() gives it one.
+-- client can't insert it directly), so it has no Dose Schedule until
+-- tests.make_schedule() gives it one.
 create or replace function tests.make_stock_item(
   name text default 'Medication A',
   kind public.stock_item_kind default 'medication',

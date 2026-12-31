@@ -70,9 +70,7 @@ export function StockItemPage() {
         )}
         {item && !item.archived_at && <StockChangesSection item={item} />}
       </NeedsConnection>
-      {item && item.kind === 'medication' && !item.archived_at && (
-        <DoseScheduleSection item={item} />
-      )}
+      {item && !item.archived_at && <DoseScheduleSection item={item} />}
     </Page>
   );
 }

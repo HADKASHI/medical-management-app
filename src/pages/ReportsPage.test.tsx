@@ -253,6 +253,19 @@ describe('Reports: Doses tab', () => {
     expect(within(card).queryByRole('table')).not.toBeInTheDocument();
   });
 
+  it('Dose history has a card for a supply', () => {
+    items = [stockItem({ id: 'c', name: 'Supply A', kind: 'supply', unit: 'strip' })];
+    report = {
+      schedules: [schedule({ stock_item_id: 'c' })],
+      doses: [dose({ stock_item_id: 'c' })],
+    };
+    renderPage();
+
+    const card = screen.getByRole('region', { name: 'Supply A' });
+    expect(within(card).getByText('Taken 1')).toBeInTheDocument();
+    expect(within(card).getByRole('table')).toBeInTheDocument();
+  });
+
   it("the month stepper can't go past the current month", () => {
     renderPage();
 

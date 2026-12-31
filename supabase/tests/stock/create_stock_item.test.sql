@@ -1,5 +1,5 @@
--- Creating a Stock Item: a medication comes with its first Dose Schedule
--- version, saved together or not at all; a supply never has one.
+-- Creating a Stock Item, a medication or a supply: it comes with its first Dose
+-- Schedule version, saved together or not at all.
 begin;
 select plan(13);
 
@@ -62,30 +62,34 @@ select results_eq(
 select throws_ok(
   $$ select public.create_stock_item(name => 'Medication C', kind => 'medication', unit => 'pill') $$,
   '22023',
-  'A medication needs a Dose Schedule',
+  'A Stock Item needs a Dose Schedule',
   'a medication without a Dose Schedule is rejected'
 );
 
 -- supplies
 select lives_ok(
-  $$ select public.create_stock_item(name => 'Supply A', kind => 'supply', unit => 'strip', quantity => 50) $$,
-  'a supply is created without a Dose Schedule'
+  $$ select public.create_stock_item(
+       name => 'Supply A', kind => 'supply', unit => 'strip', quantity => 50,
+       pattern => 'daily', times => '[{"time_of_day": "08:00", "amount": 2}]') $$,
+  'the owner can create a supply with its Dose Schedule'
 );
 
-select is_empty(
-  $$ select 1 from public.dose_schedules d
+select results_eq(
+  $$ select s.kind, d.pattern, d.effective_from, d.effective_to, t.time_of_day, t.amount
+     from public.dose_schedules d
      join public.stock_items s on s.id = d.stock_item_id
+     join public.dose_times t on t.dose_schedule_id = d.id
      where s.name = 'Supply A' $$,
-  'a supply has no Dose Schedule'
+  $$ values ('supply'::public.stock_item_kind, 'daily'::public.dose_schedule_pattern, '2026-03-10'::date,
+             null::date, '08:00'::time, 2::numeric) $$,
+  'its Dose Schedule is saved with it'
 );
 
 select throws_ok(
-  $$ select public.create_stock_item(
-       name => 'Supply B', kind => 'supply', unit => 'strip',
-       pattern => 'daily', times => '[{"time_of_day": "08:00", "amount": 1}]') $$,
+  $$ select public.create_stock_item(name => 'Supply B', kind => 'supply', unit => 'strip') $$,
   '22023',
-  'Only medications have Dose Schedules',
-  'a supply with a Dose Schedule is rejected'
+  'A Stock Item needs a Dose Schedule',
+  'a supply without a Dose Schedule is rejected'
 );
 
 -- an invalid schedule leaves nothing behind
@@ -117,7 +121,7 @@ select is_empty(
 select tests.as_owner_aal1();
 
 select throws_ok(
-  $$ select public.create_stock_item(name => 'Supply C', kind => 'supply', unit => 'strip') $$,
+  $$ select public.create_stock_item(name => 'Supply C', kind => 'supply', unit => 'strip', pattern => 'as_needed') $$,
   '42501',
   null,
   'a session without the authenticator step cannot create a Stock Item'

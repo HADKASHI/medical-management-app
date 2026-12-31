@@ -10,6 +10,7 @@ const items: StockItem[] = [
   stockItem({ id: '2', name: 'Medication B', quantity: 22 }),
   stockItem({ id: '3', name: 'Supply A', kind: 'supply', unit: 'strip' }),
   stockItem({ id: '4', name: 'Medication C', archived_at: '2027-01-10T07:00:00Z' }),
+  stockItem({ id: '5', name: 'Supply B', kind: 'supply', unit: 'strip' }),
 ];
 
 const oncePerMorning: ScheduleVersion = {
@@ -22,7 +23,11 @@ const oncePerMorning: ScheduleVersion = {
   dose_times: [{ time_of_day: '08:00:00', amount: 1 }],
 };
 
-const schedules = new Map(items.map((item) => [item.id, [oncePerMorning]]));
+const asNeeded: ScheduleVersion = { ...oncePerMorning, pattern: 'as_needed', dose_times: [] };
+
+const schedules = new Map(
+  items.map((item) => [item.id, [item.name === 'Supply B' ? asNeeded : oncePerMorning]]),
+);
 
 let scheduleQuery: { data?: typeof schedules; error: Error | null } = {
   data: schedules,
@@ -112,13 +117,16 @@ describe('Stock Item page: Run-Out Date', () => {
     );
   });
 
-  it.each([
-    ['a supply', '3', 'Supply A'],
-    ['an Archived item', '4', 'Medication C'],
-  ])('shows none for %s', (_kind, id, name) => {
-    renderPage(id);
+  it("shows a supply's Run-Out Date by the same rules", () => {
+    renderPage('3');
 
-    expect(screen.getByDisplayValue(name)).toBeInTheDocument();
+    expect(screen.getByText('runs out in ~11 days (Sun 21 Feb)')).toBeInTheDocument();
+  });
+
+  it('shows none for an Archived item', () => {
+    renderPage('4');
+
+    expect(screen.getByDisplayValue('Medication C')).toBeInTheDocument();
     expect(screen.queryByText(anyRunOutText)).not.toBeInTheDocument();
   });
 
@@ -133,12 +141,28 @@ describe('Stock Item page: Run-Out Date', () => {
     expect(screen.queryByText(anyRunOutText)).not.toBeInTheDocument();
   });
 
-  it('does not report that failure for a supply, which never has a Run-Out Date', () => {
+  it('says so for a supply too', () => {
     scheduleQuery = { data: undefined, error: new Error('network down') };
 
     renderPage('3');
 
-    expect(screen.getByDisplayValue('Supply A')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not load Run-Out Dates: network down',
+    );
+  });
+});
+
+describe('Stock Item page: Dose Schedule', () => {
+  it("shows a supply's Dose Schedule, and no logging while it has due times", () => {
+    renderPage('3');
+
+    expect(screen.getByRole('heading', { name: 'Dose Schedule' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Log a dose' })).not.toBeInTheDocument();
+  });
+
+  it('logs the use of an As Needed supply', () => {
+    renderPage('5');
+
+    expect(screen.getByRole('button', { name: 'Log a dose' })).toBeInTheDocument();
   });
 });

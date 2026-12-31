@@ -136,6 +136,22 @@ export async function makeDoseDueNow(
   });
 }
 
+/**
+ * For a Stock Item just created in the UI with a Dose Time at the current minute: as if it was saved
+ * an hour ago, so that one app.tick() makes that Dose due.
+ */
+export async function backdateScheduleAndTick(name: string): Promise<void> {
+  await withDatabase(async (sql) => {
+    await sql`
+      update public.dose_schedules s
+      set created_at = s.created_at - interval '1 hour'
+      from public.stock_items i
+      where i.id = s.stock_item_id and i.name = ${name}
+    `;
+    await sql`select app.tick()`;
+  });
+}
+
 export const test = base.extend<{ owner: Owner }>({
   // eslint-disable-next-line no-empty-pattern
   owner: async ({}, provide) => {

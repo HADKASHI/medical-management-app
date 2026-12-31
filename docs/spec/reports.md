@@ -8,7 +8,7 @@ One **Reports** screen with three tabs: **Doses**, **Renewals**, **Visits**. Eac
 
 | Tab | Filter | Shows |
 |---|---|---|
-| Doses | Stock Item (default: all) + month (‹ ›) | Remaining, then Dose history per medication |
+| Doses | Stock Item (default: all) + month (‹ ›) | Remaining, then Dose history per Stock Item |
 | Renewals | Stock Item (default: all) | Authorization renewal chains with their Restocks |
 | Visits | Provider (default: all) | Visit Summaries of past Appointments |
 
@@ -28,15 +28,13 @@ A row is **red** when `quantity ≤ low_stock_threshold`, the same condition tha
 
 ### Dose history
 
-Below Remaining there is one card per medication, filtered by the Stock Item filter, for the selected month:
+Below Remaining there is one card per Stock Item, medications and supplies alike, filtered by the Stock Item filter, for the selected month:
 
-- **Scheduled medications:** counts of *taken*, *skipped* and *missed* Doses (missed in red), then a grid with **rows = Dose Times** and **columns = days of the month**. Each cell is coloured by the Dose's status (taken, skipped, missed or pending). A day with no Dose due is an empty outline. Tapping a cell shows the date, due time, status and `taken_at`.
-- **As Needed medications:** the number of Doses taken in the month, plus a list of their dates and times. There is no grid.
+- **Scheduled items:** counts of *taken*, *skipped* and *missed* Doses (missed in red), then a grid with **rows = Dose Times** and **columns = days of the month**. Each cell is coloured by the Dose's status (taken, skipped, missed or pending). A day with no Dose due is an empty outline. Tapping a cell shows the date, due time, status and `taken_at`.
+- **As Needed items:** the number of Doses taken in the month, plus a list of their dates and times. There is no grid.
 - The grid rows come from the Dose Times of the schedule versions in force that month. A Dose Time that existed for only part of the month shows its days and leaves the other days empty.
 - **No adherence percentage.** The report shows counts and the grid only.
 - A colour legend sits at the bottom of the tab.
-
-Supplies have no Doses, so they appear only in Remaining.
 
 ## Renewals tab
 

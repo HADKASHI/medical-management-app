@@ -39,7 +39,7 @@ export function StockChangesSection({ item }: { item: StockItem }) {
         <WaitingUnits item={item} />
         <RunOutLabel runOut={runOut(item)} />
       </p>
-      {runOutError && item.kind === 'medication' && (
+      {runOutError && (
         <Alert role="alert" variant="destructive">
           Could not load Run-Out Dates: {runOutError.message}
         </Alert>

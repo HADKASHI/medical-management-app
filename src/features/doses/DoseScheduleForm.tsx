@@ -5,7 +5,7 @@ import type { DoseScheduleInput } from './doseSchedules';
 import { Button } from '@/components/ui/button';
 
 /**
- * Edit a medication's Dose Schedule. Saving makes a new version; the database
+ * Edit a Stock Item's Dose Schedule. Saving makes a new version; the database
  * ends the current one. Only the fields of the chosen pattern are submitted.
  */
 export function DoseScheduleForm({

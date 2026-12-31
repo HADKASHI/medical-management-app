@@ -129,13 +129,7 @@ function DosesTab() {
       )}
       <Remaining items={filtered.filter((item) => !item.archived_at)} />
       {isPending && <Loading />}
-      {report && (
-        <DoseHistory
-          month={month}
-          medications={filtered.filter((item) => item.kind === 'medication')}
-          report={report}
-        />
-      )}
+      {report && <DoseHistory month={month} items={filtered} report={report} />}
       <Legend />
     </>
   );
@@ -228,14 +222,14 @@ function daysOf(month: string) {
 
 function DoseHistory({
   month,
-  medications,
+  items,
   report,
 }: {
   month: string;
-  medications: StockItem[];
+  items: StockItem[];
   report: MonthDoseReport;
 }) {
-  const shown = medications.filter(
+  const shown = items.filter(
     (item) =>
       report.schedules.some((s) => s.stock_item_id === item.id) ||
       report.doses.some((d) => d.stock_item_id === item.id),
@@ -243,7 +237,7 @@ function DoseHistory({
   return (
     <div className="space-y-4">
       {shown.map((item) => (
-        <MedicationCard
+        <DoseHistoryCard
           key={item.id}
           month={month}
           item={item}
@@ -261,7 +255,7 @@ function DoseHistory({
   );
 }
 
-function MedicationCard({
+function DoseHistoryCard({
   month,
   item,
   doses,

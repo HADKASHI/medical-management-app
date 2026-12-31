@@ -3,7 +3,7 @@
 -- The owner's waiting Doses share each push. Snooze pauses one Dose for 30
 -- minutes, and nothing is sent after the Confirmation Window ends.
 begin;
-select plan(19);
+select plan(20);
 
 select tests.as_owner();
 
@@ -19,13 +19,15 @@ order by o.created_at;
 grant select on pushes to authenticated;
 
 -- A Stock Item with a single Dose, due at the given time.
-create function pg_temp.make_dose(name text, due_at timestamptz) returns void
+create function pg_temp.make_dose(
+  name text, due_at timestamptz, kind public.stock_item_kind default 'medication'
+) returns void
 language plpgsql as $$
 declare
   due_local timestamp := due_at at time zone 'Asia/Jerusalem';
 begin
   perform tests.at(due_at - interval '1 day');
-  perform tests.make_schedule(tests.make_stock_item(name => make_dose.name),
+  perform tests.make_schedule(tests.make_stock_item(name => make_dose.name, kind => make_dose.kind),
     times => array[to_char(due_local, 'HH24:MI')],
     pattern => 'every_n_days', interval_days => 365, effective_from => due_local::date);
 end;
@@ -250,6 +252,18 @@ select results_eq(
             ('12:10', 'Medication N due'),
             ('12:20', 'Medication N due') $$,
   'after an outage one push names every Dose never reminded, and only those within 3 hours repeat'
+);
+
+-- Supplies are reminded the same way -------------------------------------------------
+
+select pg_temp.make_dose('Medication P', '2026-01-14 08:00+02');
+select pg_temp.make_dose('Supply P', '2026-01-14 08:00+02', kind => 'supply');
+select pg_temp.tick_from('2026-01-14 08:00+02', '2026-01-14 08:10+02');
+
+select results_eq(
+  $$ select at, title from pushes where created_at > '2026-01-14' $$,
+  $$ values ('08:00', 'Medication P, Supply P due'), ('08:10', 'Medication P, Supply P due') $$,
+  'a supply''s Dose is reminded, in one push with a medication due in the same minute'
 );
 
 -- Real minutes on the daylight-saving days -------------------------------------------

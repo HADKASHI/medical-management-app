@@ -37,7 +37,8 @@ select throws_ok(
 );
 
 select results_eq(
-  $$ select owner_id from public.create_stock_item(name => 'Supply S', kind => 'supply', unit => 'strip') $$,
+  $$ select owner_id from public.create_stock_item(
+       name => 'Supply S', kind => 'supply', unit => 'strip', pattern => 'as_needed') $$,
   $$ values ('00000000-0000-4000-8000-00000000000b'::uuid) $$,
   'a Stock Item is always created for the signed-in user, never for the owner'
 );
@@ -55,7 +56,8 @@ select tests.as_owner();
 select throws_ok(
   $$ select public.create_stock_item(
        name => 'Supply A', kind => 'supply', strength => '50 mg', unit => 'strip',
-       quantity => 50, low_stock_threshold => 10) $$,
+       quantity => 50, low_stock_threshold => 10,
+       pattern => 'as_needed') $$,
   '23514',
   null,
   'strength is rejected on a supply'
@@ -63,7 +65,8 @@ select throws_ok(
 
 select lives_ok(
   $$ select public.create_stock_item(
-       name => 'Supply A', kind => 'supply', unit => 'strip', quantity => 50, low_stock_threshold => 10) $$,
+       name => 'Supply A', kind => 'supply', unit => 'strip', quantity => 50, low_stock_threshold => 10,
+       pattern => 'as_needed') $$,
   'a supply without strength is accepted'
 );
 

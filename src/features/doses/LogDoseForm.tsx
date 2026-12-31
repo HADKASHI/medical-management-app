@@ -12,7 +12,7 @@ import { useRecentAsNeededDoses } from './dueDoses';
 const REPEAT_MS = 5 * 60_000;
 
 /**
- * As Needed medications: log a Dose when it is taken (created as taken, now).
+ * As Needed Stock Items: log a Dose when it is taken (created as taken, now).
  * Works offline. Two real Doses can look like a double tap, so a quick repeat
  * is asked about rather than dropped.
  */

@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { StockItemForm } from './StockItemForm';
-import type { StockItemInput } from './stockItems';
+import type { StockItemValues } from './stockItems';
 
-const supplyA: StockItemInput = {
+const supplyA: StockItemValues = {
   name: 'Supply A',
   kind: 'supply',
   strength: null,
@@ -38,7 +38,7 @@ describe('Stock Item form', () => {
     expect(screen.queryByLabelText('Strength')).not.toBeInTheDocument();
   });
 
-  it('submits a supply without the strength typed before switching Kind', () => {
+  it('submits a supply with its Dose Schedule, and without the strength typed before switching Kind', () => {
     const onSubmit = vi.fn();
     render(<StockItemForm onSubmit={onSubmit} />);
 
@@ -48,6 +48,7 @@ describe('Stock Item form', () => {
     fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'strip' } });
     fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '12.5' } });
     fireEvent.change(screen.getByLabelText('Low-Stock Threshold'), { target: { value: '10' } });
+    chooseDaily('08:00', '2');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(onSubmit).toHaveBeenCalledWith({
@@ -58,6 +59,13 @@ describe('Stock Item form', () => {
       quantity: 12.5,
       low_stock_threshold: 10,
       pack_size: null,
+      schedule: {
+        pattern: 'daily',
+        times: [{ time_of_day: '08:00', amount: 2 }],
+        weekdays: null,
+        interval_days: null,
+        effective_from: null,
+      },
     });
   });
 
@@ -160,26 +168,31 @@ describe('Stock Item form', () => {
     });
   });
 
-  it('asks a supply for no Dose Schedule', () => {
-    render(<StockItemForm onSubmit={vi.fn()} />);
+  it('asks a new supply for its Dose Schedule too', () => {
+    const onSubmit = vi.fn();
+    render(<StockItemForm onSubmit={onSubmit} />);
 
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'supply' } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Supply A' } });
+    fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'strip' } });
+    fireEvent.click(saveButton());
 
-    expect(screen.queryByLabelText('Pattern')).not.toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Pattern')).toBeInvalid();
   });
 
-  it('keeps the typed Dose Schedule when Kind is switched to Supply and back', () => {
+  it('keeps the typed Dose Schedule when Kind is switched', () => {
     const onSubmit = vi.fn();
     render(<StockItemForm onSubmit={onSubmit} />);
 
     fillMedicationA();
     chooseDaily('20:00', '2');
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'supply' } });
-    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'medication' } });
     fireEvent.click(saveButton());
 
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
+        kind: 'supply',
         schedule: expect.objectContaining({ times: [{ time_of_day: '20:00', amount: 2 }] }),
       }),
     );

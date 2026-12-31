@@ -21,7 +21,7 @@ const REFUSALS: Record<string, string> = {
   no_dose: 'this Dose is no longer in the schedule',
   window_ended: 'the Dose was already missed',
   archived: 'the Stock Item was Archived',
-  not_as_needed: 'the medication was not As Needed then',
+  not_as_needed: 'the Stock Item was not As Needed then',
 };
 
 /** What the owner is told about an Answer after it was sent. */

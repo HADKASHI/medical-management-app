@@ -14,7 +14,7 @@ import {
 import { LogDoseForm } from './LogDoseForm';
 
 /**
- * A medication's current Dose Schedule; saving starts a new version. While the
+ * A Stock Item's current Dose Schedule; saving starts a new version. While the
  * version in force today is As Needed, Doses are logged here, also offline.
  */
 export function DoseScheduleSection({ item }: { item: StockItem }) {

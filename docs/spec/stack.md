@@ -82,7 +82,7 @@ Decided in [ADR 0006](../adr/0006-offline-dose-logging.md) (part of [#50](https:
 **The queue.**
 
 - Every Answer goes through it, online too. It is saved on the device before the screen shows it as recorded, and has its own IndexedDB store, so clearing or upgrading the query cache never touches it.
-- Each Answer holds a unique id made on the device, the owner's user id, the Dose (its Dose Schedule version and `due_at`) or the As Needed medication and amount, *taken* or *skipped*, and the tap time.
+- Each Answer holds a unique id made on the device, the owner's user id, the Dose (its Dose Schedule version and `due_at`) or the As Needed Stock Item and amount, *taken* or *skipped*, and the tap time.
 - Answers are sent one at a time, in tap order, by one tab at a time: straight after a tap, when the connection returns, when the app is opened or returned to, and every minute while it is open. There is no sync button. iOS has no background sync, so nothing is sent while the app is closed.
 - An Answer is deleted only once the server accepts or refuses it. A failed connection, timeout, server error or expired login keeps it for the next try. A request gives up after 10 seconds. An Answer to a Dose that isn't due yet by the server's clock is also kept. If the per-minute job hasn't made a due Dose yet, the Answer makes it. Answers never expire.
 - After sending, Due Doses, stock, the badge and the upcoming list are refetched.
@@ -93,7 +93,7 @@ Decided in [ADR 0006](../adr/0006-offline-dose-logging.md) (part of [#50](https:
 - **Waiting to send:** a list on Due Doses ("Medication A due 08:00, taken 08:02"), each with **Undo** until its sending starts: after that the server may already have it. Online, an Answer is listed only if its first try fails.
 - **Needs your attention:** messages at the top of Due Doses, with a one-line banner on every screen linking to them. Each is kept on the device that sent the Answer until the owner taps **OK**, even after the app is closed. They appear when an Answer was refused, when another device gave a different one (saying which was kept), and when a later Stock Count meant stock was not reduced.
 - **Stock:** keeps the server's number, with "1 pill waiting to be subtracted" under it. The Run-Out Date and Alerts also wait for the server. The Home Screen badge drops at once.
-- **Repeated As Needed Dose:** logging the same medication within 5 minutes of its last known Dose asks "You logged 1 pill at 08:02. Log another?" first.
+- **Repeated As Needed Dose:** logging the same Stock Item within 5 minutes of its last known Dose asks "You logged 1 pill at 08:02. Log another?" first.
 - **Stock Count on a device with unsent Answers for that item:** they are sent first. If that fails, the form warns before saving: "2 Doses of Medication A haven't been sent. This count will replace the stock number, and they won't be subtracted from it."
 
 **Session.** An expired access token that can't be refreshed for lack of a connection is not a sign-out: the signed-in screens stay open for 7 days after the last connection, if the saved session had passed TOTP. After that the app asks to connect, and unsent Answers are kept. See [privacy-security.md](privacy-security.md#offline-data).

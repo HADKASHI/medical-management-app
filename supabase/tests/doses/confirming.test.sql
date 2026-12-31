@@ -2,7 +2,7 @@
 -- change a Dose's status and the Stock Item's quantity together. Answers that
 -- arrive late, twice or from two devices are in answers.test.sql.
 begin;
-select plan(22);
+select plan(24);
 
 select tests.as_owner();
 select tests.at('2026-01-05 07:00 Asia/Jerusalem');
@@ -131,6 +131,29 @@ select results_eq(
   'select quantity from item_quantity',
   $$ values (-1::numeric) $$,
   'and so may a scheduled one'
+);
+
+-- a supply's stock goes down the same way
+select tests.at('2026-01-10 07:00 Asia/Jerusalem');
+select set_config('test.supply',
+  tests.make_stock_item(name => 'Supply A', kind => 'supply', quantity => 10)::text, true);
+select tests.make_schedule(current_setting('test.supply')::uuid, times => '{08:00}');
+select tests.tick_at('2026-01-10 08:00 Asia/Jerusalem');
+select tests.answer(id, 'taken') from public.doses where stock_item_id = current_setting('test.supply')::uuid;
+select results_eq(
+  $$ select quantity from public.stock_items where id = current_setting('test.supply')::uuid $$,
+  $$ values (9::numeric) $$,
+  'taking a supply''s Dose reduces its stock'
+);
+
+select tests.make_schedule(current_setting('test.supply')::uuid, times => '{}', pattern => 'as_needed');
+select tests.log_as_needed(current_setting('test.supply')::uuid, 2);
+select results_eq(
+  $$ select i.quantity, d.status::text, d.amount
+     from public.stock_items i join public.doses d on d.stock_item_id = i.id
+     where i.id = current_setting('test.supply')::uuid and d.due_at is null $$,
+  $$ values (7::numeric, 'taken', 2::numeric) $$,
+  'an As Needed use of a supply is logged and reduces its stock'
 );
 
 -- the old functions are gone

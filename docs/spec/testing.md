@@ -59,7 +59,7 @@ The goal: adding a unit or integration test means **dropping one file in a known
 
 - Chromium against `vite preview` and the local Supabase stack (owner user created by a fixture). Kept **small** (3–5 flows), run on every PR:
   1. sign in;
-  2. a due Dose (made by `app.tick()` at a set `app.now`) is taken from Due Doses, and stock goes down;
+  2. a due Dose (made by `app.tick()` at a set `app.now`) is taken from Due Doses, and stock goes down; the same for a supply created in the app with its Dose Schedule;
   3. a Restock in packs raises stock and clears a Low Stock Alert;
   4. creating, renaming and cancelling an Appointment emails its Title to the work calendar: the real `send-outbox` function, run with Deno, sends to a fake Resend server (`e2e/invite-sender.ts`). This needs `deno` on the PATH (CI pins v2.5.6). It proves what we send, not how Resend or Outlook treat it;
   5. a Dose taken offline waits, survives a reload, and is sent once the connection returns, lowering stock once.

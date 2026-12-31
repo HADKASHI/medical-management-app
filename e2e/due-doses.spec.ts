@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, makeDoseDueNow, signIn, test } from './fixtures';
+import { expect, backdateScheduleAndTick, makeDoseDueNow, signIn, test } from './fixtures';
 
 test('a Dose made due by app.tick() is taken from Due Doses, and stock goes down', async ({
   page,
@@ -19,4 +19,40 @@ test('a Dose made due by app.tick() is taken from Due Doses, and stock goes down
 
   await page.goto('/stock');
   await expect(page.getByRole('listitem', { name }).getByText('9 pill')).toBeVisible();
+});
+
+test('a supply created with its Dose Schedule is taken from Due Doses, and stock goes down', async ({
+  page,
+  owner,
+}) => {
+  const name = `Supply ${randomUUID().slice(0, 8)}`;
+  await signIn(page, owner);
+
+  await page.goto('/stock/new');
+  await page.getByLabel('Name').fill(name);
+  await page.getByLabel('Kind').selectOption('supply');
+  await page.getByLabel('Unit').fill('strip');
+  await page.getByLabel('Quantity').fill('10');
+  await page.getByLabel('Pattern').selectOption('daily');
+  const now = new Date().toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Jerusalem',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  await page.getByLabel('Time').fill(now);
+  await page.getByLabel('Amount').fill('2');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  const item = page.getByRole('listitem', { name });
+  await expect(item.getByText('10 strip')).toBeVisible();
+  await backdateScheduleAndTick(name);
+
+  await page.goto('/due-doses');
+  const row = page.getByRole('listitem', { name });
+  await expect(row.getByText('2 strip')).toBeVisible();
+  await row.getByRole('button', { name: 'Taken' }).click();
+  await expect(page.getByRole('status')).toHaveText(`${name} taken.`);
+
+  await page.goto('/stock');
+  await expect(item.getByText('8 strip')).toBeVisible();
 });

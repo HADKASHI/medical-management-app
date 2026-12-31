@@ -14,13 +14,8 @@ type StockItemFields = Pick<
 /** A Stock Item's own values, as the edit form starts from them. */
 export type StockItemValues = StockItemFields & Pick<StockItem, 'kind' | 'quantity'>;
 
-/**
- * The fields the owner enters when creating a Stock Item. A medication comes
- * with its first Dose Schedule; a supply has none.
- */
-export type StockItemInput = StockItemFields &
-  Pick<StockItem, 'quantity'> &
-  ({ kind: 'medication'; schedule: DoseScheduleInput } | { kind: 'supply'; schedule?: never });
+/** What the owner enters when creating a Stock Item, with its first Dose Schedule. */
+export type StockItemInput = StockItemValues & { schedule: DoseScheduleInput };
 
 /**
  * The fields the owner edits later. Quantity is not among them: it changes
@@ -54,7 +49,7 @@ function fieldArgs(fields: StockItemFields) {
   };
 }
 
-/** The RPC arguments for a new medication's first Dose Schedule. */
+/** The RPC arguments for a new Stock Item's first Dose Schedule. */
 function scheduleArgs(schedule: DoseScheduleInput) {
   return {
     pattern: schedule.pattern,
@@ -66,7 +61,7 @@ function scheduleArgs(schedule: DoseScheduleInput) {
 }
 
 /**
- * Creates a Stock Item, or edits the one with `id`. A medication's first Dose
+ * Creates a Stock Item, or edits the one with `id`. Its first Dose
  * Schedule is saved in the same call, so neither is saved without the other.
  */
 export function useSaveStockItem() {
@@ -82,7 +77,7 @@ export function useSaveStockItem() {
               ...fieldArgs(save.input),
               kind: save.input.kind,
               quantity: save.input.quantity,
-              ...(save.input.schedule && scheduleArgs(save.input.schedule)),
+              ...scheduleArgs(save.input.schedule),
             })
           : await supabase.rpc('update_stock_item', {
               stock_item_id: save.id,

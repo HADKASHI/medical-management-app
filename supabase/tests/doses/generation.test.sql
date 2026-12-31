@@ -109,18 +109,16 @@ select results_eq(
   'an Archived Stock Item gets no new Doses'
 );
 
--- a supply gets no Doses, even with a schedule left from when Kind could change
+-- a supply's scheduled Doses are generated like a medication's
 select tests.at('2026-02-03 07:00 Asia/Jerusalem');
-select tests.make_schedule(tests.make_stock_item(name => 'Supply S'), times => '{08:00}');
-reset role;
-update public.stock_items set kind = 'supply' where name = 'Supply S';
-select tests.as_owner();
+select tests.make_schedule(tests.make_stock_item(name => 'Supply S', kind => 'supply'), times => '{08:00}');
 select tests.tick_at('2026-02-03 08:00 Asia/Jerusalem');
 
-select is_empty(
-  $$ select 1 from public.doses
+select results_eq(
+  $$ select due_at, status::text from public.doses
      where stock_item_id = (select id from public.stock_items where name = 'Supply S') $$,
-  'a supply gets no Doses'
+  $$ values ('2026-02-03 08:00+02'::timestamptz, 'pending') $$,
+  'a supply''s scheduled Doses are generated'
 );
 
 -- after an outage of the job, every Dose still inside its Confirmation Window

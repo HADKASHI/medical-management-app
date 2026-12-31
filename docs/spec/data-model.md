@@ -36,7 +36,7 @@ erDiagram
 
 `quantity` is stored and updated in the same transaction as the event that changes it (a taken Dose, a Restock, or a Stock Count). History comes from those events, not from replaying them.
 
-A Stock Item is created with `create_stock_item()` and edited with `update_stock_item()` ([#59](https://github.com/HADKASHI/medical-management-app/issues/59)). A medication is created **together with its first Dose Schedule version** (As Needed counts). Both are saved in one transaction through `save_dose_schedule()`, so an invalid schedule saves neither. A supply never takes a schedule and gets no Doses. Kind is **fixed at creation**: an edit doesn't take one, so an item created with the wrong Kind is Archived and created again. Later schedule changes go through `save_dose_schedule()` on their own. Medications created before this rule may still have no schedule and show **Not scheduled**.
+A Stock Item is created with `create_stock_item()` and edited with `update_stock_item()` ([#59](https://github.com/HADKASHI/medical-management-app/issues/59)). Every Stock Item, a medication or a supply, is created **together with its first Dose Schedule version** (As Needed counts). Both are saved in one transaction through `save_dose_schedule()`, so an invalid schedule saves neither. Both Kinds are scheduled the same way ([#81](https://github.com/HADKASHI/medical-management-app/issues/81)). Kind is **fixed at creation**: an edit doesn't take one, so an item created with the wrong Kind is Archived and created again. Later schedule changes go through `save_dose_schedule()` on their own. Medications created before this rule may still have no schedule and show **Not scheduled**. Supplies from before they could be scheduled became As Needed.
 
 ### `restocks`
 | column | type | notes |
@@ -62,12 +62,12 @@ A Stock Item is created with `create_stock_item()` and edited with `update_stock
 Not stored: worked out on every render from `quantity`, the Dose Schedule versions not yet ended and the recent As Needed Doses ([#53](https://github.com/HADKASHI/medical-management-app/issues/53)). Future Doses don't exist as rows (Doses are generated only once due), so the estimate walks the schedule itself.
 
 - Shown on the stock list row and under the quantity on the Stock Item page.
-- Only unarchived medications get one. A supply or an Archived item shows nothing.
-- `quantity` ≤ 0 shows **Out now**. A medication with no Dose Schedule shows **Not scheduled**. When both apply, **Out now** wins: running out matters more than a missing schedule.
+- Every unarchived Stock Item gets one, by the same rules for both Kinds. An Archived item shows nothing.
+- `quantity` ≤ 0 shows **Out now**. A Stock Item with no Dose Schedule shows **Not scheduled**. When both apply, **Out now** wins: running out matters more than a missing schedule.
 - Walk the Asia/Jerusalem calendar from today, through each day's version in force, counting only Doses due after now. Pending, missed and skipped Doses don't count, and every future Dose is assumed taken. The Run-Out Date is the day of the first Dose the remaining stock cannot fully cover, counted against zero, not `low_stock_threshold`.
 - The walk stops at 365 days and shows **more than a year**, or nothing if no Dose fell in that time.
 - `daily`, `weekdays` and `every_n_days` versions are walked by the same rules as Dose generation: `every_n_days` counts from the version's `effective_from`, and no Dose due before its `created_at` counts. A future version takes over on its `effective_from`.
-- Each day on an `as_needed` version, today included, uses the medication's daily average: its taken As Needed Doses of the last 60 days divided by 60. If the version in force today is `as_needed` and started less than 60 days ago, only the days since it started count, its first day and today included ([#56](https://github.com/HADKASHI/medical-management-app/issues/56)).
+- Each day on an `as_needed` version, today included, uses the Stock Item's daily average: its taken As Needed Doses of the last 60 days divided by 60. If the version in force today is `as_needed` and started less than 60 days ago, only the days since it started count, its first day and today included ([#56](https://github.com/HADKASHI/medical-management-app/issues/56)).
 - If the stock lasts until an `as_needed` day and there is no average, it shows **No estimate yet: log Doses to get one**. This also holds for a future `as_needed` version: assuming no use would show "more than a year", which nothing backs up.
 - Shown as "runs out today", "runs out tomorrow" or "runs out in ~N days (Mon 4 Jan)". It is red at 7 days or less, and Out now is always red.
 
@@ -80,18 +80,18 @@ The list loads every Stock Item, so all of this runs in the client with no query
 - **Search** matches name and strength, ignoring case: every word typed must appear somewhere in them, in any order.
 - **Filters:** Kind (All, Medications or Supplies) and Low Stock on or off. Low Stock uses the rule of the [Low Stock Alert](alert-rules.md#low-stock-alert), so negative quantities count and Archived items never do.
 - An item shows only if it meets the search and both filters. Active and Archived items stay in separate sections, and a section with no matches is hidden. When nothing matches, **Clear** resets the search and filters but not the sort.
-- **Sort** is by name (the default) or by Run-Out Date: Out now, then soonest first, then more than a year, then items without an estimate, supplies included. Ties go by name. While Run-Out Dates are loading, or if they fail to load, the list stays by name. Archived items are always by name.
+- **Sort** is by name (the default) or by Run-Out Date: Out now, then soonest first, then more than a year, then items without an estimate. Ties go by name. While Run-Out Dates are loading, or if they fail to load, the list stays by name. Archived items are always by name.
 - The sort is remembered on the device (`localStorage`). The search and filters are not: they reset on leaving the page, so no item seems to be missing later. Search text is never put in the URL, which would leave medication names in the browser history.
 
 ## Dosing
 
 ### `dose_schedules`
-A medication's schedule. Editing a schedule **ends the current version and starts a new one**, so past Doses keep pointing at the schedule they were generated from.
+When a Stock Item, a medication or a supply, is due and how much each time. Editing a schedule **ends the current version and starts a new one**, so past Doses keep pointing at the schedule they were generated from. The new version ends every other one from its `effective_from` on, including one saved for a later date, so only one version is ever in force.
 
 | column | type | notes |
 |---|---|---|
 | id | uuid | |
-| stock_item_id | uuid → stock_items | medications only |
+| stock_item_id | uuid → stock_items | |
 | pattern | enum `daily` \| `weekdays` \| `every_n_days` \| `as_needed` | |
 | weekdays | smallint[], null | 0–6, for `weekdays` |
 | interval_days | int, null | for `every_n_days` (counted from `effective_from`) |
@@ -124,7 +124,7 @@ If two Dose Times of one version fall on the same instant (a spring-forward time
 | answered_at | timestamptz, null | the tap time of the Answer in force; null while *pending* or *missed* |
 | status_changed_at | timestamptz | when the row changed, by the server's clock |
 
-The owner changes a Dose's status only by an [Answer](#answers), which makes a `pending` Dose `taken` or `skipped` and a `missed` one `taken` (a late fix), or `skipped` if it was tapped within the confirmation window. An answered Dose changes between `taken` and `skipped` only when an Answer with an earlier tap time arrives. No Dose is ever reopened to `pending`, and only the confirmation window sets `missed`. An As Needed Dose can be logged only for a medication that was unarchived, with an `as_needed` Dose Schedule version in force, at the tap time.
+The owner changes a Dose's status only by an [Answer](#answers), which makes a `pending` Dose `taken` or `skipped` and a `missed` one `taken` (a late fix), or `skipped` if it was tapped within the confirmation window. An answered Dose changes between `taken` and `skipped` only when an Answer with an earlier tap time arrives. No Dose is ever reopened to `pending`, and only the confirmation window sets `missed`. An As Needed Dose can be logged only for a Stock Item that was unarchived, with an `as_needed` Dose Schedule version in force, at the tap time.
 
 Moving into or out of `taken` (including a late fix from `missed`) changes `stock_items.quantity` by `amount`, unless a later Stock Count already covers it ([Answers](#answers)). A Dose becomes `missed` when its confirmation window passes: 48 hours after `due_at` ([alert-rules.md](alert-rules.md#dose-reminder)). Several Doses of one Stock Item can be `pending` at once.
 

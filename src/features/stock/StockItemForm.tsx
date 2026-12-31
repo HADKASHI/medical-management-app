@@ -18,9 +18,9 @@ import { Label } from '@/components/ui/label';
  *
  * Kind is chosen only at creation too; an edit just shows it.
  *
- * A new medication comes with its first Dose Schedule; the browser's own
+ * A new Stock Item comes with its first Dose Schedule; the browser's own
  * validation stops Save at whatever the schedule still needs. Later schedule
- * changes are made in the medication's Dose Schedule section.
+ * changes are made in the Stock Item's Dose Schedule section.
  */
 export function StockItemForm(
   props: { submitting?: boolean } & (
@@ -39,14 +39,10 @@ export function StockItemForm(
   const [packSize, setPackSize] = useState(
     initial?.pack_size == null ? '' : String(initial.pack_size),
   );
-  // Kept while Kind is switched away, so switching back restores it.
   const [scheduleDraft, setScheduleDraft] = useState<DoseScheduleDraft>(emptyScheduleDraft);
-  const asksSchedule = !initial && kind === 'medication';
-  const schedule = asksSchedule ? scheduleInputFrom(scheduleDraft) : null;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (asksSchedule && !schedule) return;
     const fields = {
       name: name.trim(),
       strength: kind === 'medication' && strength.trim() ? strength.trim() : null,
@@ -56,11 +52,10 @@ export function StockItemForm(
     };
     if (props.initial) {
       props.onSubmit(fields);
-    } else if (kind === 'supply') {
-      props.onSubmit({ ...fields, quantity: Number(quantity), kind: 'supply' });
-    } else if (schedule) {
-      props.onSubmit({ ...fields, quantity: Number(quantity), kind: 'medication', schedule });
+      return;
     }
+    const schedule = scheduleInputFrom(scheduleDraft);
+    if (schedule) props.onSubmit({ ...fields, quantity: Number(quantity), kind, schedule });
   }
 
   return (
@@ -138,7 +133,7 @@ export function StockItemForm(
           onChange={(e) => setPackSize(e.target.value)}
         />
       </Label>
-      {asksSchedule && (
+      {!initial && (
         <fieldset className="space-y-3">
           <legend className="mb-1.5 font-medium">Dose Schedule</legend>
           <DoseScheduleFields value={scheduleDraft} onChange={setScheduleDraft} />

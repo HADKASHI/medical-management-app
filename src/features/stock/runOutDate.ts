@@ -6,7 +6,7 @@ import { APP_TIME_ZONE, todayInApp } from '@/lib/time';
 type Tables = Database['public']['Tables'];
 
 /** The parts of a Stock Item the Run-Out Date depends on. */
-export type RunOutItem = Pick<Tables['stock_items']['Row'], 'kind' | 'quantity' | 'archived_at'>;
+export type RunOutItem = Pick<Tables['stock_items']['Row'], 'quantity' | 'archived_at'>;
 
 /** One version of a Dose Schedule with its Dose Times, as the database returns it. */
 export type ScheduleVersion = Pick<
@@ -38,7 +38,7 @@ export const AS_NEEDED_WINDOW_DAYS = 60;
 const ROUNDING = 1e-9;
 
 /**
- * A medication's Run-Out Date: the first day its stock can no longer fully
+ * A Stock Item's Run-Out Date: the first day its stock can no longer fully
  * cover its next Dose. Display-only; it never writes data.
  */
 export function runOutDate(
@@ -47,7 +47,7 @@ export function runOutDate(
   asNeededDoses: AsNeededDose[],
   now: Date,
 ): RunOut {
-  if (item.kind !== 'medication' || item.archived_at) return NONE;
+  if (item.archived_at) return NONE;
   if (item.quantity <= 0) return { kind: 'out-now', label: 'Out now', red: true };
   if (schedules.length === 0) return { kind: 'not-scheduled', label: 'Not scheduled', red: false };
 

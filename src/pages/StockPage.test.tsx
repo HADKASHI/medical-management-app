@@ -46,6 +46,7 @@ const schedules = new Map([
   ['6', [asNeeded]],
   ['7', [asNeeded]],
   ['8', [oncePerMorning]],
+  ['2', [oncePerMorning]],
 ]);
 
 let scheduleQuery: { data?: typeof schedules; error: Error | null } = {
@@ -155,7 +156,7 @@ describe('Stock list: Run-Out Date', () => {
     asNeededQuery = { data: asNeededDoses, error: null };
   });
 
-  it("shows each medication's Run-Out Date on its row, red when close", () => {
+  it("shows each item's Run-Out Date on its row, red when close", () => {
     renderPage();
 
     const soon = screen.getByRole('listitem', { name: /Medication C/ });
@@ -214,11 +215,11 @@ describe('Stock list: Run-Out Date', () => {
     expect(screen.queryByText(/No estimate yet/)).not.toBeInTheDocument();
   });
 
-  it('shows no Run-Out Date for a supply', () => {
+  it('shows the Run-Out Date of a supply', () => {
     renderPage();
 
     const supply = screen.getByRole('listitem', { name: /Supply A/ });
-    expect(within(supply).queryByText(/runs out|Out now|Not scheduled/)).not.toBeInTheDocument();
+    expect(within(supply).getByText('runs out in ~41 days (Tue 23 Mar)')).toBeInTheDocument();
   });
 });
 
@@ -305,9 +306,9 @@ describe('Stock list: sort', () => {
       'Medication C', // tomorrow
       'Medication F', // ~22 days
       'Medication D', // ~23 days
+      'Supply A', // ~41 days
       'Medication G', // more than a year
       'Medication E', // no estimate yet
-      'Supply A', // a supply has none
     ]);
     expect(namesIn('Archived')).toEqual(['Medication B 50 mg']);
   });
