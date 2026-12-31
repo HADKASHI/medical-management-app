@@ -3,7 +3,7 @@
 -- repeatable Snooze that replaces the re-send, and nothing after the
 -- Confirmation Window ends.
 begin;
-select plan(15);
+select plan(16);
 
 select tests.as_owner();
 
@@ -129,49 +129,66 @@ select is(
   'Snooze is repeatable, with no re-send after a snooze push'
 );
 
--- No re-send or snooze push after the Confirmation Window ends ------------------
+-- Each pending Dose of one item gets its own Reminder ---------------------------
 
--- Medication E is due every 15 minutes on Tuesdays: its next Dose ends the
--- 08:00 Dose's window before the re-send would go. Medication F is snoozed
--- inside its window, then again just before the window's 24 hours end.
 select tests.at('2026-01-06 07:00 Asia/Jerusalem');
 select tests.make_schedule(tests.make_stock_item(name => 'Medication E'), times => '{08:00,08:15}',
-  pattern => 'weekdays', weekdays => '{2}');
-select tests.make_schedule(tests.make_stock_item(name => 'Medication F'), times => '{08:00}',
-  pattern => 'weekdays', weekdays => '{2}');
+  pattern => 'weekdays', weekdays => '{2}');  -- Tuesdays
 select tests.tick_at('2026-01-06 08:00 Asia/Jerusalem');
 select tests.tick_at('2026-01-06 08:15 Asia/Jerusalem');
-select tests.at('2026-01-06 08:20 Asia/Jerusalem');
-select public.snooze_dose(
-  (select d.id from public.doses d join public.stock_items i on i.id = d.stock_item_id
-   where i.name = 'Medication F')
-);
 select tests.tick_at('2026-01-06 08:30 Asia/Jerusalem');
 select tests.tick_at('2026-01-06 08:45 Asia/Jerusalem');
-select tests.tick_at('2026-01-06 08:50 Asia/Jerusalem');
-select tests.at('2026-01-07 07:55 Asia/Jerusalem');
+select tests.tick_at('2026-01-06 09:15 Asia/Jerusalem');
+
+select results_eq(
+  $$ select to_char(p.sent_at at time zone 'Asia/Jerusalem', 'HH24:MI'),
+            to_char(d.due_at at time zone 'Asia/Jerusalem', 'HH24:MI')
+     from public.dose_reminders p
+     join public.dose_reminder_doses rd on rd.dose_reminder_id = p.id
+     join public.doses d on d.id = rd.dose_id
+     join public.stock_items i on i.id = d.stock_item_id
+     where i.name = 'Medication E'
+     order by p.sent_at $$,
+  $$ values ('08:00', '08:00'), ('08:15', '08:15'), ('08:30', '08:00'), ('08:45', '08:15') $$,
+  'each pending Dose of one item gets its first Reminder when due, and its own re-send'
+);
+
+-- No snooze push after the Confirmation Window ends -----------------------------
+
+-- Medication F is snoozed just before its window's 48 hours end.
+select tests.at('2026-01-06 09:30 Asia/Jerusalem');
+select tests.make_schedule(tests.make_stock_item(name => 'Medication F'), times => '{10:00}',
+  pattern => 'weekdays', weekdays => '{2}');
+select tests.tick_at('2026-01-06 10:00 Asia/Jerusalem');
+select tests.tick_at('2026-01-06 10:30 Asia/Jerusalem');
+select tests.at('2026-01-08 09:25 Asia/Jerusalem');
 select public.snooze_dose(
   (select d.id from public.doses d join public.stock_items i on i.id = d.stock_item_id
    where i.name = 'Medication F')
 );
-select tests.tick_at('2026-01-07 08:00 Asia/Jerusalem');
-select tests.tick_at('2026-01-07 08:25 Asia/Jerusalem');
+select tests.tick_at('2026-01-08 09:55 Asia/Jerusalem');
+select tests.at('2026-01-08 09:56 Asia/Jerusalem');
+select public.snooze_dose(
+  (select d.id from public.doses d join public.stock_items i on i.id = d.stock_item_id
+   where i.name = 'Medication F')
+);
+select tests.tick_at('2026-01-08 10:00 Asia/Jerusalem');
+select tests.tick_at('2026-01-08 10:26 Asia/Jerusalem');
 
 select results_eq(
-  $$ select title from pushes where created_at >= '2026-01-06 00:00 Asia/Jerusalem' $$,
-  $$ values ('Medication E, Medication F due'), ('Medication E due'), ('Medication E due'),
-            ('Medication F due') $$,
-  'no re-send or snooze push after the Confirmation Window ends'
+  $$ select created_at from pushes where title = 'Medication F due' $$,
+  $$ values ('2026-01-06 10:00+02'::timestamptz), ('2026-01-06 10:30+02'), ('2026-01-08 09:55+02') $$,
+  'a snooze push goes inside the 48 hours, but not after the Confirmation Window ends'
 );
 
 -- As Needed Doses get no Reminder -----------------------------------------------
 
-select tests.at('2026-01-08 09:00 Asia/Jerusalem');
+select tests.at('2026-01-08 11:00 Asia/Jerusalem');
 select tests.make_schedule(tests.make_stock_item(name => 'Medication G'), times => '{}',
   pattern => 'as_needed');
 select tests.log_as_needed((select id from public.stock_items where name = 'Medication G'), 1);
-select tests.tick_at('2026-01-08 09:00 Asia/Jerusalem');
-select tests.tick_at('2026-01-08 09:30 Asia/Jerusalem');
+select tests.tick_at('2026-01-08 11:00 Asia/Jerusalem');
+select tests.tick_at('2026-01-08 11:30 Asia/Jerusalem');
 select is_empty(
   $$ select * from pushes where title ~ 'Medication G' $$,
   'As Needed Doses get no Reminder'

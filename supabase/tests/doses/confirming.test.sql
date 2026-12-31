@@ -87,6 +87,7 @@ select results_eq(
 -- a missed Dose is never reopened
 select tests.tick_at('2026-01-06 20:00 Asia/Jerusalem');
 select tests.tick_at('2026-01-07 08:00 Asia/Jerusalem');
+select tests.tick_at('2026-01-08 20:00 Asia/Jerusalem');
 select set_config('test.missed',
   (select id from public.doses where due_at = '2026-01-06 20:00+02')::text, true);
 select is((select status::text from public.doses where id = current_setting('test.missed')::uuid), 'missed',
@@ -98,14 +99,14 @@ select throws_ok(
 -- logging an As Needed Dose creates it as taken and reduces quantity
 select set_config('test.as_needed', tests.make_stock_item(name => 'Medication C', quantity => 3)::text, true);
 select tests.make_schedule(current_setting('test.as_needed')::uuid, times => '{}', pattern => 'as_needed');
-select tests.at('2026-01-07 14:30 Asia/Jerusalem');
+select tests.at('2026-01-08 21:00 Asia/Jerusalem');
 
 select is(tests.log_as_needed(current_setting('test.as_needed')::uuid, 2) ->> 'outcome', 'saved',
   'an As Needed Dose can be logged');
 select results_eq(
   $$ select status::text, amount, taken_at, due_at, dose_schedule_id
      from public.doses where stock_item_id = current_setting('test.as_needed')::uuid $$,
-  $$ values ('taken', 2::numeric, '2026-01-07 14:30+02'::timestamptz, null::timestamptz, null::uuid) $$,
+  $$ values ('taken', 2::numeric, '2026-01-08 21:00+02'::timestamptz, null::timestamptz, null::uuid) $$,
   'logging an As Needed Dose creates it as taken'
 );
 select results_eq(

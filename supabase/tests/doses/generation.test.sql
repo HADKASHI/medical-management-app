@@ -1,7 +1,7 @@
 -- Dose generation by app.tick() from active Dose Schedule versions, at their
 -- Asia/Jerusalem wall-clock times.
 begin;
-select plan(8);
+select plan(10);
 
 -- a daily schedule with 08:00 and 20:00 generates two Doses per day (earlier
 -- ones become missed through the Confirmation Window, tested on its own)
@@ -121,6 +121,34 @@ select is_empty(
   $$ select 1 from public.doses
      where stock_item_id = (select id from public.stock_items where name = 'Supply S') $$,
   'a supply gets no Doses'
+);
+
+-- after an outage of the job, every Dose still inside its Confirmation Window
+-- gets its row; one whose window has just ended gets one too, already missed
+select tests.at('2026-02-10 07:00 Asia/Jerusalem');
+select tests.make_schedule(tests.make_stock_item(name => 'Medication O'), times => '{08:00,09:30}');
+select tests.tick_at('2026-02-12 08:30 Asia/Jerusalem');
+
+select results_eq(
+  $$ select due_at, status::text from public.doses
+     where stock_item_id = (select id from public.stock_items where name = 'Medication O')
+     order by due_at $$,
+  $$ values ('2026-02-10 08:00+02'::timestamptz, 'missed'), ('2026-02-10 09:30+02', 'pending'), ('2026-02-11 08:00+02', 'pending'),
+            ('2026-02-11 09:30+02', 'pending'), ('2026-02-12 08:00+02', 'pending') $$,
+  'after two days without a tick, every Dose that can still be answered is generated'
+);
+
+-- spring forward: 48 real hours before 00:30 on 29 March is 23:30 on 26 March
+select tests.at('2026-03-26 12:00 Asia/Jerusalem');
+select tests.make_schedule(tests.make_stock_item(name => 'Medication S'), times => '{23:45}');
+select tests.tick_at('2026-03-29 00:30+03');
+
+select results_eq(
+  $$ select due_at from public.doses
+     where stock_item_id = (select id from public.stock_items where name = 'Medication S')
+     order by due_at $$,
+  $$ values ('2026-03-26 23:45+02'::timestamptz), ('2026-03-27 23:45+03'), ('2026-03-28 23:45+03') $$,
+  'also when a daylight-saving day puts the window''s start three dates back'
 );
 
 select * from finish();

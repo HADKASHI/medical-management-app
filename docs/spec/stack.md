@@ -90,7 +90,7 @@ Decided in [ADR 0006](../adr/0006-offline-dose-logging.md) (part of [#50](https:
 **Screens.**
 
 - **Offline banner:** "Offline: you can still log Doses. 2 waiting to send."
-- **Waiting to send:** a list on Due Doses ("Medication A, taken 08:02"), each with **Undo** until its sending starts: after that the server may already have it. Online, an Answer is listed only if its first try fails.
+- **Waiting to send:** a list on Due Doses ("Medication A due 08:00, taken 08:02"), each with **Undo** until its sending starts: after that the server may already have it. Online, an Answer is listed only if its first try fails.
 - **Needs your attention:** messages at the top of Due Doses, with a one-line banner on every screen linking to them. Each is kept on the device that sent the Answer until the owner taps **OK**, even after the app is closed. They appear when an Answer was refused, when another device gave a different one (saying which was kept), and when a later Stock Count meant stock was not reduced.
 - **Stock:** keeps the server's number, with "1 pill waiting to be subtracted" under it. The Run-Out Date and Alerts also wait for the server. The Home Screen badge drops at once.
 - **Repeated As Needed Dose:** logging the same medication within 5 minutes of its last known Dose asks "You logged 1 pill at 08:02. Log another?" first.
@@ -106,7 +106,7 @@ See [ADR 0004](../adr/0004-domain-logic-in-postgres-with-outbox.md).
 
 - **RPC functions** (Postgres functions, `security invoker`, called with `supabase.rpc`) for every operation that touches more than one row, so it runs in one transaction. Examples: taking a Dose (update the Dose and the Stock Item quantity), recording a Stock Count, editing or deleting an Appointment (bump `ical_sequence` and enqueue the invite).
 - **Per-minute pg_cron job** (SQL) that:
-  1. generates pending Doses from active Dose Schedules (times in `Asia/Jerusalem`),
+  1. generates pending Doses from active Dose Schedules (times in `Asia/Jerusalem`); after an outage it catches up on at least every Dose still inside its Confirmation Window,
   2. marks overdue Doses as Missed,
   3. computes due reminders and enqueues them in the **outbox**,
   4. writes the **heartbeat** row,

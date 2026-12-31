@@ -21,11 +21,11 @@ test('a Dose taken offline waits, survives a reload, and is sent once the connec
   const tappedBy = new Date();
   await expect(due).toHaveCount(0);
   const waiting = page.getByRole('list', { name: 'Waiting to send' });
-  await expect(waiting).toContainText(`${name}, taken`);
+  await expect(waiting).toContainText(new RegExp(`${name} due .*, taken`));
   await expect(page.getByText('1 waiting to send.')).toBeVisible();
 
   await page.reload();
-  await expect(waiting).toContainText(`${name}, taken`);
+  await expect(waiting).toContainText(new RegExp(`${name} due .*, taken`));
   await expect(due).toHaveCount(0);
   await page.getByRole('link', { name: 'Stock', exact: true }).click();
   const stock = page.getByRole('listitem', { name });

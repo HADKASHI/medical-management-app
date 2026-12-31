@@ -7,9 +7,14 @@ export function answerTime(iso: string, now: Date): string {
   return formatInApp(iso, today ? 'HH:mm' : 'EEE d MMM, HH:mm');
 }
 
-/** "Medication A, taken 08:02". */
+/** " due 08:00" for a scheduled Dose, which tells an item's Doses apart. */
+function dueText({ dose }: Answer, now: Date): string {
+  return dose ? ` due ${answerTime(dose.dueAt, now)}` : '';
+}
+
+/** "Medication A due 08:00, taken 08:02", or without the due time for an As Needed log. */
 export function answerLabel(answer: Answer, now: Date): string {
-  return `${answer.title}, ${answer.status} ${answerTime(answer.tappedAt, now)}`;
+  return `${answer.title}${dueText(answer, now)}, ${answer.status} ${answerTime(answer.tappedAt, now)}`;
 }
 
 const REFUSALS: Record<string, string> = {
@@ -39,7 +44,7 @@ export function messageText({ answer, result }: AnswerMessage, now: Date): strin
   }
   if (result.stock_counted_at) {
     parts.push(
-      `${answer.title} was counted at ${answerTime(result.stock_counted_at, now)}, after the Dose taken ${answerTime(answer.tappedAt, now)}, so stock was not reduced. Count again if that’s wrong.`,
+      `${answer.title} was counted at ${answerTime(result.stock_counted_at, now)}, after the Dose${answer.dose ? `${dueText(answer, now)},` : ''} taken ${answerTime(answer.tappedAt, now)}, so stock was not reduced. Count again if that’s wrong.`,
     );
   }
   return parts.join(' ');

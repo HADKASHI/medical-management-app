@@ -2,7 +2,7 @@
 -- plus Alerts in the list. Every push carries it when the sender claims it,
 -- and the app reads it when it opens.
 begin;
-select plan(4);
+select plan(5);
 
 select tests.as_owner();
 select tests.at('2026-01-04 12:00 Asia/Jerusalem');
@@ -37,6 +37,12 @@ select results_eq(
   $$ values (3) $$,
   'a push carries the badge count when it is sent'
 );
+
+-- A day later Medication A, B and C are due again, and A's and B's first Doses
+-- are still pending.
+select tests.as_owner();
+select tests.tick_at('2026-01-06 08:00 Asia/Jerusalem');
+select is(public.badge_count(), 6, 'every pending Dose of one Stock Item counts');
 
 select tests.as_owner_aal1();
 select throws_ok('select public.badge_count()', '42501', null, 'the badge needs aal2');

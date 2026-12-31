@@ -46,7 +46,7 @@ The goal: adding a unit or integration test means **dropping one file in a known
 
 - an ordinary day,
 - the **spring-forward** day and the **fall-back** day in Asia/Jerusalem, using the DST rule in [data-model.md](data-model.md#dose_times),
-- midnight and day boundaries (evening-before Appointment Reminder, every-N-days schedules, "next Dose" for the Confirmation Window).
+- midnight and day boundaries (evening-before Appointment Reminder, every-N-days schedules, the 48 real hours of the Confirmation Window).
 
 ## Unit tests (Vitest)
 
@@ -67,7 +67,7 @@ The goal: adding a unit or integration test means **dropping one file in a known
 
 ## Test-first workflow
 
-- Build issues are worked with the `tdd` skill. Each build issue lists its **acceptance behaviours** written as test names ("a Dose pending 24 h becomes missed").
+- Build issues are worked with the `tdd` skill. Each build issue lists its **acceptance behaviours** written as test names ("a Dose pending 48 h becomes missed").
 - Red → green → refactor, **one behaviour at a time**, at the lowest layer that owns the rule (usually pgTAP).
 - A PR merges only when CI is green. No coverage-percentage gate.
 

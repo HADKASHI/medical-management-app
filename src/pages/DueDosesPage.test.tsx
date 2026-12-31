@@ -32,7 +32,7 @@ const dose = (id: string, name: string, fields: Partial<ListedDose> = {}): Liste
   dose_id: id,
   dose_schedule_id: `s-${id}`,
   due_at: '2026-01-05T06:00:00Z',
-  window_ends_at: '2026-01-06T06:00:00Z',
+  window_ends_at: '2026-01-07T06:00:00Z',
   amount: 1,
   stock_item_id: `i-${id}`,
   name,
@@ -100,6 +100,19 @@ describe('Due Doses', () => {
     expect(answerDoses).toHaveBeenLastCalledWith([list[1]], 'skipped');
   });
 
+  it('lists two pending Doses of one Stock Item, each with its due time', () => {
+    vi.setSystemTime(new Date('2026-01-06T06:05:00Z'));
+    const next = { due_at: '2026-01-06T06:00:00Z', window_ends_at: '2026-01-08T06:00:00Z' };
+    list = [list[0]!, { ...list[0]!, dose_id: 'd3', ...next }];
+    renderPage();
+
+    const [first, second] = screen.getAllByRole('listitem', { name: 'Medication A' });
+    expect(first).toHaveTextContent('due Mon 5 Jan, 08:00');
+    expect(second).toHaveTextContent('due Tue 6 Jan, 08:00');
+    fireEvent.click(within(second!).getByRole('button', { name: 'Taken' }));
+    expect(answerDoses).toHaveBeenLastCalledWith([list[1]], 'taken');
+  });
+
   it('says so when the Answer could not be saved on the device', async () => {
     answerDoses.mockRejectedValueOnce(new Error('disk full'));
     renderPage();
@@ -152,12 +165,24 @@ describe('Due Doses', () => {
 
     expect(listed()).toEqual(['Medication B']);
     const section = screen.getByRole('list', { name: 'Waiting to send' });
-    expect(within(section).getByText('Medication A, taken 08:02')).toBeInTheDocument();
-    expect(within(section).getByText('Medication C, taken 08:02')).toBeInTheDocument();
+    expect(within(section).getByText('Medication A due 08:00, taken 08:02')).toBeInTheDocument();
+    expect(within(section).getByText('Medication C due 08:00, taken 08:02')).toBeInTheDocument();
     const undoButtons = within(section).getAllByRole('button', { name: /Undo/ });
     expect(undoButtons).toHaveLength(1);
     fireEvent.click(undoButtons[0]!);
     expect(undo).toHaveBeenCalledWith('a');
+  });
+
+  it('tells two waiting Answers of one Stock Item apart, so Undo takes back the right one', () => {
+    const earlier = { doseScheduleId: 's-d1', dueAt: '2026-01-04T18:00:00Z' };
+    const waiting = [answer('a', { dose: earlier }), answer('b')];
+    answers = { waiting, unsent: waiting, messages: [] };
+    renderPage();
+
+    const undoOf = (label: string) => screen.getByRole('button', { name: `Undo ${label}` });
+    expect(undoOf('Medication A due Sun 4 Jan, 20:00, taken 08:02')).toBeInTheDocument();
+    fireEvent.click(undoOf('Medication A due 08:00, taken 08:02'));
+    expect(undo).toHaveBeenCalledWith('b');
   });
 
   it('shows what needs attention until the owner taps OK', async () => {
@@ -165,7 +190,7 @@ describe('Due Doses', () => {
     renderPage();
 
     const section = screen.getByRole('list', { name: 'Needs your attention' });
-    expect(section).toHaveTextContent('Medication A, taken 08:02, was not saved');
+    expect(section).toHaveTextContent('Medication A due 08:00, taken 08:02, was not saved');
     fireEvent.click(within(section).getByRole('button', { name: 'OK' }));
     await waitFor(() => expect(dismiss).toHaveBeenCalledWith('a'));
   });

@@ -126,7 +126,7 @@ If two Dose Times of one version fall on the same instant (a spring-forward time
 
 The owner changes a Dose's status only by an [Answer](#answers), which makes a `pending` Dose `taken` or `skipped` and a `missed` one `taken` (a late fix), or `skipped` if it was tapped within the confirmation window. An answered Dose changes between `taken` and `skipped` only when an Answer with an earlier tap time arrives. No Dose is ever reopened to `pending`, and only the confirmation window sets `missed`. An As Needed Dose can be logged only for a medication that was unarchived, with an `as_needed` Dose Schedule version in force, at the tap time.
 
-Moving into or out of `taken` (including a late fix from `missed`) changes `stock_items.quantity` by `amount`, unless a later Stock Count already covers it ([Answers](#answers)). A Dose becomes `missed` when its confirmation window passes; the window is set in [alert-rules.md](alert-rules.md): the earlier of 24 hours after `due_at` or the next Dose of the same Stock Item.
+Moving into or out of `taken` (including a late fix from `missed`) changes `stock_items.quantity` by `amount`, unless a later Stock Count already covers it ([Answers](#answers)). A Dose becomes `missed` when its confirmation window passes: 48 hours after `due_at` ([alert-rules.md](alert-rules.md#dose-reminder)). Several Doses of one Stock Item can be `pending` at once.
 
 ### Answers
 
