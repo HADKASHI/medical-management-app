@@ -178,6 +178,43 @@ begin
 end;
 $$;
 
+-- Taken or Skip for a Dose through answer_dose(), tapped now unless told
+-- otherwise. Finds the Dose as the current role, so only its owner can use it.
+create or replace function tests.answer(
+  dose_id uuid, status public.dose_status, tapped_at timestamptz default null
+)
+returns jsonb
+language plpgsql
+as $$
+declare
+  dose public.doses;
+begin
+  select * into strict dose from public.doses d where d.id = answer.dose_id;
+  return public.answer_dose(
+    answer_id => gen_random_uuid(),
+    status => answer.status,
+    tapped_at => coalesce(answer.tapped_at, app.now()),
+    dose_schedule_id => dose.dose_schedule_id,
+    due_at => dose.due_at
+  );
+end;
+$$;
+
+-- An As Needed Dose through answer_as_needed_dose(), taken now.
+create or replace function tests.log_as_needed(stock_item uuid, amount numeric default 1)
+returns jsonb
+language plpgsql
+as $$
+begin
+  return public.answer_as_needed_dose(
+    answer_id => gen_random_uuid(),
+    stock_item_id => stock_item,
+    amount => log_as_needed.amount,
+    tapped_at => app.now()
+  );
+end;
+$$;
+
 -- Set a Stock Item's quantity behind the RPCs (quantity is written only by a
 -- taken Dose, a Restock or a Stock Count), e.g. to reach a negative quantity.
 create or replace function tests.set_quantity(stock_item uuid, quantity numeric)

@@ -69,7 +69,7 @@ select results_eq(
 
 -- A Dose still pending 30 min later gets exactly one re-send --------------------
 
-select public.set_dose_status(
+select tests.answer(
   (select d.id from public.doses d join public.stock_items i on i.id = d.stock_item_id
    where i.name = 'Medication B'),
   'taken'
@@ -169,7 +169,7 @@ select results_eq(
 select tests.at('2026-01-08 09:00 Asia/Jerusalem');
 select tests.make_schedule(tests.make_stock_item(name => 'Medication G'), times => '{}',
   pattern => 'as_needed');
-select public.log_as_needed_dose((select id from public.stock_items where name = 'Medication G'), 1);
+select tests.log_as_needed((select id from public.stock_items where name = 'Medication G'), 1);
 select tests.tick_at('2026-01-08 09:00 Asia/Jerusalem');
 select tests.tick_at('2026-01-08 09:30 Asia/Jerusalem');
 select is_empty(

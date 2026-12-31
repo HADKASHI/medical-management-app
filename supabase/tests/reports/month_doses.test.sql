@@ -25,9 +25,9 @@ select tests.tick_at('2026-02-02 21:00 Asia/Jerusalem');
 
 -- As Needed Doses either side of midnight between the months.
 select tests.at('2026-01-31 23:50 Asia/Jerusalem');
-select public.log_as_needed_dose(current_setting('test.b')::uuid, 1);
+select tests.log_as_needed(current_setting('test.b')::uuid, 1);
 select tests.at('2026-02-01 00:10 Asia/Jerusalem');
-select public.log_as_needed_dose(current_setting('test.b')::uuid, 1);
+select tests.log_as_needed(current_setting('test.b')::uuid, 1);
 
 select tests.at('2026-02-03 12:00 Asia/Jerusalem');
 

@@ -65,11 +65,10 @@ select results_eq(
 
 -- a missed Dose changed to taken reduces quantity
 select tests.at('2026-01-06 09:00 Asia/Jerusalem');
+select tests.answer(id, 'taken') from public.doses where stock_item_id = current_setting('test.item')::uuid;
 select results_eq(
-  $$ select status::text, taken_at from public.set_dose_status(
-       dose_id => (select id from public.doses
-                   where stock_item_id = current_setting('test.item')::uuid),
-       status => 'taken') $$,
+  $$ select status::text, taken_at from public.doses
+     where stock_item_id = current_setting('test.item')::uuid $$,
   $$ values ('taken', '2026-01-06 09:00+02'::timestamptz) $$,
   'a missed Dose can still be changed to taken'
 );

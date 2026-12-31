@@ -33,7 +33,7 @@ select results_eq(
   'for 7 days, the last one with its window too');
 select is((select count(*)::int from listed where name = 'Medication C'), 0, 'As Needed medications have none');
 
-select public.set_dose_status((select dose_id from public.due_doses() where name = 'Medication B' and dose_id is not null), 'taken');
+select tests.answer((select dose_id from public.due_doses() where name = 'Medication B' and dose_id is not null), 'taken');
 select is((select min(due) from listed where name = 'Medication B'), '08 08:00', 'an answered Dose leaves the list');
 
 select public.archive_stock_item(current_setting('test.a')::uuid);
