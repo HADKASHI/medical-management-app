@@ -69,6 +69,17 @@ describe('Appointment form', () => {
     });
   });
 
+  it('says the Title is shown on the work calendar only while it is sent there', () => {
+    render(<AppointmentForm onSubmit={vi.fn()} />);
+    const title = screen.getByLabelText('Title');
+
+    expect(title).toHaveAccessibleDescription('Shown on your work calendar.');
+
+    fireEvent.click(screen.getByLabelText('Send to work calendar'));
+    expect(screen.queryByText('Shown on your work calendar.')).not.toBeInTheDocument();
+    expect(title).not.toHaveAccessibleDescription();
+  });
+
   it('offers current Authorizations, keeping the one already linked', () => {
     const onSubmit = vi.fn();
     const authorizations = [

@@ -1,7 +1,7 @@
 -- Work Calendar Invite on create (ADR 0001, privacy-security.md): creating an
 -- Appointment with "send to work calendar" on enqueues one invite to the
--- owner's work address. The row holds only the neutral title, the times
--- widened by the Travel Buffers, and what the ICS needs (UID, SEQUENCE).
+-- owner's work address. The row holds only the Appointment's Title (ADR 0008),
+-- the times widened by the Travel Buffers, and what the ICS needs (UID, SEQUENCE).
 begin;
 select plan(10);
 
@@ -51,18 +51,18 @@ select is(
     'to', 'user@example.com',
     'uid', (select invite_uid from public.appointments),
     'sequence', 0,
-    'summary', 'Personal appointment',
+    'summary', 'Physiotherapy',
     'starts_at', '2026-03-12T07:40:00Z',
     'ends_at', '2026-03-12T09:15:00Z',
     'dtstamp', '2026-03-10T07:00:00Z'
   ),
-  'the invite row holds only the neutral title and the buffered times, in UTC'
+  'the invite row holds only the Title and the buffered times, in UTC'
 );
 
 select ok(
-  (select payload::text !~* 'physiotherapy|clinic|example street|referral'
+  (select payload::text !~* 'clinic|example street|referral'
    from public.outbox where kind = 'invite'),
-  'the invite row has no title, provider, location or notes'
+  'the invite row has no provider, location or notes'
 );
 
 -- Duplicating creates a new Appointment, so it gets its own invite.
