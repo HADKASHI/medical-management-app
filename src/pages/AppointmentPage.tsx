@@ -10,7 +10,8 @@ import {
   type Appointment,
   type AppointmentInput,
 } from '@/features/appointments/appointments';
-import { formatDateTime, fromLocalInput, toLocalInput } from '@/features/appointments/dateTime';
+import { formatDateTime, fromLocalInput } from '@/features/appointments/dateTime';
+import { useAppointmentTimes } from '@/features/appointments/useAppointmentTimes';
 import { useAuthorizations } from '@/features/authorizations/authorizations';
 import { addAppWeeks } from '@/lib/time';
 import { Button } from '@/components/ui/button';
@@ -149,8 +150,10 @@ function DuplicateSection({ appointment }: { appointment: Appointment }) {
   const duplicate = useDuplicateAppointment();
   // the same Israel wall-clock time a week later, even across a daylight-saving change
   const later = (iso: string) => addAppWeeks(iso, 1);
-  const [startsAt, setStartsAt] = useState(toLocalInput(later(appointment.starts_at)));
-  const [endsAt, setEndsAt] = useState(toLocalInput(later(appointment.ends_at)));
+  const { startsAt, endsAt, changeStart, changeEnd } = useAppointmentTimes({
+    starts_at: later(appointment.starts_at),
+    ends_at: later(appointment.ends_at),
+  });
   const [invalid, setInvalid] = useState<string | null>(null);
 
   function handleSubmit(event: FormEvent) {
@@ -181,7 +184,7 @@ function DuplicateSection({ appointment }: { appointment: Appointment }) {
             type="datetime-local"
             required
             value={startsAt}
-            onChange={(e) => setStartsAt(e.target.value)}
+            onChange={(e) => changeStart(e.target.value)}
           />
         </Label>
         <Label>
@@ -190,7 +193,7 @@ function DuplicateSection({ appointment }: { appointment: Appointment }) {
             type="datetime-local"
             required
             value={endsAt}
-            onChange={(e) => setEndsAt(e.target.value)}
+            onChange={(e) => changeEnd(e.target.value)}
           />
         </Label>
         {(invalid ?? duplicate.error) && (

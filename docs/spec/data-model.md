@@ -182,6 +182,8 @@ Example: 30 pills of Medication A. One is taken offline at 08:00, 29 are counted
 | invite_sequence | int, default 0 | increased on every update or cancellation sent |
 | on_work_calendar | bool, default false | the work calendar holds its event: the last invite sent was a REQUEST |
 
+In the forms (add, edit and duplicate) the end follows the start ([#76](https://github.com/HADKASHI/medical-management-app/issues/76)): it defaults to one hour after it, and moving the start keeps the Appointment's length. An end picked before there is a valid start for it stays put while it is after the start. Times are read and calculated in Asia/Jerusalem, whatever the device's time zone.
+
 Status is derived: *cancelled* if `cancelled_at` is set, otherwise *done* once `ends_at` has passed, otherwise *scheduled*. The Work Calendar Invite always uses the neutral title "Personal appointment" and blocks `starts_at − buffer_before` to `ends_at + buffer_after`. Invites follow the Appointment ([#38](https://github.com/HADKASHI/medical-management-app/issues/38)), and need `settings.work_calendar_email`:
 - creating it with `send_to_work_calendar` on sends a REQUEST;
 - while it is on the work calendar, a change to that blocked time sends a REQUEST, and cancelling, deleting or turning `send_to_work_calendar` off sends a CANCEL; other edits send nothing;

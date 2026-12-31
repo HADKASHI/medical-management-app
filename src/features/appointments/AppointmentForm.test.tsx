@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Authorization } from '@/features/authorizations/authorizations';
 import { AppointmentForm } from './AppointmentForm';
 
@@ -24,6 +24,10 @@ function authorization(overrides: Partial<Authorization>): Authorization {
 function fill(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('Appointment form', () => {
   it('rejects an end before the start', () => {
@@ -113,5 +117,71 @@ describe('Appointment form', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ authorization_id: 'current' }));
+  });
+});
+
+describe('Appointment form: the end follows the start', () => {
+  it.each(['Asia/Jerusalem', 'UTC', 'America/New_York'])(
+    'defaults to one hour after the start and follows it, on a device in %s',
+    (zone) => {
+      vi.stubEnv('TZ', zone);
+      render(<AppointmentForm onSubmit={vi.fn()} />);
+
+      fill('Start', '2026-03-12T14:20');
+      expect(screen.getByLabelText('End')).toHaveValue('2026-03-12T15:20');
+
+      fill('Start', '2026-03-12T17:00');
+      expect(screen.getByLabelText('End')).toHaveValue('2026-03-12T18:00');
+
+      fill('Start', '2026-03-13T10:00');
+      expect(screen.getByLabelText('End')).toHaveValue('2026-03-13T11:00');
+    },
+  );
+
+  it('keeps a length the owner chose, even if the start is cleared in between', () => {
+    render(<AppointmentForm onSubmit={vi.fn()} />);
+
+    fill('Start', '2026-03-12T10:00');
+    fill('End', '2026-03-12T10:45');
+    fill('Start', '');
+    fill('Start', '2026-03-12T14:00');
+
+    expect(screen.getByLabelText('End')).toHaveValue('2026-03-12T14:45');
+  });
+
+  it('keeps the length when editing an Appointment', () => {
+    render(
+      <AppointmentForm
+        initial={{
+          title: 'Physiotherapy',
+          starts_at: '2026-03-12T08:00:00.000Z',
+          ends_at: '2026-03-12T08:45:00.000Z',
+          provider: null,
+          location: null,
+          notes: null,
+          buffer_before_minutes: 0,
+          buffer_after_minutes: 0,
+          send_to_work_calendar: true,
+          authorization_id: null,
+        }}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    fill('Start', '2026-03-12T12:00');
+
+    expect(screen.getByLabelText('End')).toHaveValue('2026-03-12T12:45');
+  });
+
+  it('leaves an end entered before the start alone while it is after the start', () => {
+    render(<AppointmentForm onSubmit={vi.fn()} />);
+
+    fill('End', '2026-03-12T11:00');
+    fill('Start', '2026-03-12T09:00');
+    fill('Start', '2026-03-12T10:30');
+    expect(screen.getByLabelText('End')).toHaveValue('2026-03-12T11:00');
+
+    fill('Start', '2026-03-12T12:00');
+    expect(screen.getByLabelText('End')).toHaveValue('2026-03-12T13:00');
   });
 });
