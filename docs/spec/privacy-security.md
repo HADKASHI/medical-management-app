@@ -57,8 +57,8 @@ A cancellation carries the title last sent, so it reveals nothing new. Appointme
 
 ## Outbox and logs
 
-- **Outbox rows** hold only what is sent (the push text above, or the invite with its Title), plus ids, kind, status, attempts and last error.
-- **Retention:** sent rows are deleted **30 days** after sending. Failed rows stay until the owner dismisses the "Delivery problems" banner, and are then deleted.
+- **Outbox rows** hold only what is sent (the push text above with its link, tag, expiry and Dose Reminder id, or the invite with its Title), plus ids, kind, status, attempts and last error.
+- **Retention:** sent rows are deleted **30 days** after sending. Failed rows stay until the owner dismisses the "Delivery problems" banner, and are then deleted; a failed Dose Reminder is also deleted once a later one is delivered or fails.
 - **Logs** (Edge Function, Worker, `raise` in SQL) record only ids, kinds, status codes and error messages. Never payload text, push endpoints or keys, email addresses, tokens or any domain field.
 
 ## Secrets and keys

@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   drainOutbox,
-  PUSH_TTL_SECONDS,
+  DEFAULT_PUSH_TTL_SECONDS,
   type ClaimedOutboxRow,
   type MailMessage,
   type MailPort,
@@ -111,8 +111,67 @@ describe('drainOutbox: push', () => {
       },
     });
     expect(message.urgency).toBe('high');
-    expect(message.ttl).toBe(PUSH_TTL_SECONDS);
-    expect(PUSH_TTL_SECONDS).toBeLessThanOrEqual(30 * 60);
+    expect(message.ttl).toBe(DEFAULT_PUSH_TTL_SECONDS);
+    expect(DEFAULT_PUSH_TTL_SECONDS).toBeLessThanOrEqual(30 * 60);
+  });
+
+  describe('a Dose Reminder: a push with a tag and an expiry', () => {
+    const reminder = (overrides: Partial<ClaimedOutboxRow> = {}) =>
+      pushRow({
+        payload: {
+          title: 'Medication A due',
+          url: '/due-doses',
+          tag: 'dose-reminder',
+          expires_at: '2026-01-05T06:09:00+00:00',
+        },
+        ...overrides,
+      });
+
+    afterEach(() => void vi.useRealTimers());
+    function at(time: string) {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(time) });
+    }
+
+    it('replaces the previous one and alerts again', async () => {
+      at('2026-01-05T06:00:00Z');
+      const { push } = await drain([reminder()]);
+
+      expect(JSON.parse(push.sent[0]!.message.payload)).toMatchObject({
+        notification: { tag: 'dose-reminder', renotify: true },
+      });
+    });
+
+    it('expires at the same moment however late the attempt', async () => {
+      at('2026-01-05T06:00:00Z');
+      expect((await drain([reminder()])).push.sent[0]!.message.ttl).toBe(540);
+      at('2026-01-05T06:07:30Z');
+      expect((await drain([reminder()])).push.sent[0]!.message.ttl).toBe(90);
+    });
+
+    it('is not sent once it has expired', async () => {
+      at('2026-01-05T06:09:00Z');
+      const { push, recorded } = await drain([reminder()]);
+
+      expect(push.sent).toEqual([]);
+      expect(recorded[0]).toMatchObject({ error: 'expired', deliveredSubscriptionIds: [] });
+    });
+
+    it('counts as sent once one device accepted it', async () => {
+      at('2026-01-05T06:00:00Z');
+      const { recorded } = await drain([reminder()], { [deviceB.endpoint]: 500 });
+
+      expect(recorded[0]).toMatchObject({ error: null, deliveredSubscriptionIds: ['sub-a'] });
+    });
+
+    it('is retried when no device accepted it', async () => {
+      at('2026-01-05T06:00:00Z');
+      const { recorded } = await drain([reminder()], {
+        [deviceA.endpoint]: 410,
+        [deviceB.endpoint]: 500,
+      });
+
+      expect(recorded[0]!.error).toBe('push service returned 500');
+    });
   });
 
   it('the push updates the Home Screen badge to the count claimed with it', async () => {

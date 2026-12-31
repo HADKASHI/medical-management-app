@@ -276,9 +276,9 @@ export type Database = {
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
-          next_reminder_at: string | null;
           owner_id: string;
           reminded_at: string | null;
+          snoozed_until: string | null;
           status: Database['public']['Enums']['dose_status'];
           status_changed_at: string;
           stock_item_id: string;
@@ -291,9 +291,9 @@ export type Database = {
           dose_schedule_id?: string | null;
           due_at?: string | null;
           id?: string;
-          next_reminder_at?: string | null;
           owner_id?: string;
           reminded_at?: string | null;
+          snoozed_until?: string | null;
           status?: Database['public']['Enums']['dose_status'];
           status_changed_at?: string;
           stock_item_id: string;
@@ -305,9 +305,9 @@ export type Database = {
           dose_schedule_id?: string | null;
           due_at?: string | null;
           id?: string;
-          next_reminder_at?: string | null;
           owner_id?: string;
           reminded_at?: string | null;
+          snoozed_until?: string | null;
           status?: Database['public']['Enums']['dose_status'];
           status_changed_at?: string;
           stock_item_id?: string;
@@ -932,9 +932,9 @@ export type Database = {
           dose_schedule_id: string | null;
           due_at: string | null;
           id: string;
-          next_reminder_at: string | null;
           owner_id: string;
           reminded_at: string | null;
+          snoozed_until: string | null;
           status: Database['public']['Enums']['dose_status'];
           status_changed_at: string;
           stock_item_id: string;

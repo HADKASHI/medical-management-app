@@ -17,7 +17,7 @@ The goal: adding a unit or integration test means **dropping one file in a known
 
 ## The boundary: test each rule once, where it lives
 
-- Every rule in [data-model.md](data-model.md) and [alert-rules.md](alert-rules.md) is tested **in pgTAP, at the RPC or job level**: Dose generation, the Confirmation Window, stock changes, Low Stock and Authorization Alerts, enqueued Reminders and re-sends, Snooze, invite sequence bumps, RLS.
+- Every rule in [data-model.md](data-model.md) and [alert-rules.md](alert-rules.md) is tested **in pgTAP, at the RPC or job level**: Dose generation, the Confirmation Window, stock changes, Low Stock and Authorization Alerts, enqueued Reminders and repeats, Snooze, invite sequence bumps, RLS.
 - TypeScript tests cover **only TypeScript code**. The frontend never re-tests a domain rule; it trusts the RPC.
 
 ## Database integration tests (pgTAP)
@@ -37,8 +37,8 @@ The goal: adding a unit or integration test means **dropping one file in a known
   ```sql
   select tests.at('2026-01-05 08:00 Asia/Jerusalem');  -- sets app.now (set local)
   select app.tick();
-  select tests.at('2026-01-05 08:30 Asia/Jerusalem');
-  select app.tick();  -- re-send is enqueued
+  select tests.at('2026-01-05 08:10 Asia/Jerusalem');
+  select app.tick();  -- the first repeat is enqueued
   ```
 - A guard test (`supabase/tests/lint/no_bare_now.test.sql`) scans the source of every function in the `app` and `public` schemas and fails if one calls the clock directly instead of through `app.now()`.
 
@@ -87,6 +87,7 @@ Run on the owner's iPhone before the first release and after changes to push, th
 - [ ] Add to Home Screen; the app opens standalone.
 - [ ] Enable notifications from a tap; Settings → "Send test notification" arrives.
 - [ ] A real Dose Reminder arrives on time; tapping it opens Due Doses; Taken reduces stock.
+- [ ] A Dose Reminder left unanswered repeats after 10 minutes; the repeat replaces the previous notification and still alerts.
 - [ ] The Home Screen badge shows pending Doses plus Alerts.
 - [ ] In airplane mode for over an hour, the app still opens; a Dose that came due meanwhile can be taken; back online, it is sent with the time it was tapped.
 - [ ] A new Appointment's invite lands on the work calendar with its Title (use a made-up one); renaming it changes the title of the same event; editing its time or a Travel Buffer moves the event (no duplicate); editing only its notes changes nothing; cancelling it, deleting it or turning "send to work calendar" off removes the event; turning it back on adds it again.

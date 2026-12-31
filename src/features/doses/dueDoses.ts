@@ -134,7 +134,7 @@ function invalidateDoses(queryClient: QueryClient) {
   ]);
 }
 
-/** Snooze: the Dose's next push goes 30 minutes from now, replacing a pending re-send. */
+/** Snooze: no push names the Dose for 30 minutes, then its Reminders resume. */
 export function useSnoozeDose() {
   const queryClient = useQueryClient();
   return useMutation({

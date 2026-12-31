@@ -90,11 +90,8 @@ export interface SenderDeps {
   log?: (entry: LogEntry) => void;
 }
 
-/**
- * A Reminder that waits longer than this is stale: a pending Dose is re-sent
- * after 30 minutes anyway (alert-rules.md).
- */
-export const PUSH_TTL_SECONDS = 15 * 60;
+/** A push that waits longer than this is stale, unless its row says when it expires. */
+export const DEFAULT_PUSH_TTL_SECONDS = 15 * 60;
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
@@ -107,6 +104,10 @@ interface PushPayload {
   body?: string;
   url?: string;
   badge?: number;
+  /** Replaces the previous push with this tag, and alerts again. */
+  tag?: string;
+  /** ISO time after which it must not be sent or shown. */
+  expires_at?: string;
 }
 
 function readPushPayload(payload: unknown): PushPayload {
@@ -122,13 +123,17 @@ function readPushPayload(payload: unknown): PushPayload {
       typeof p.badge === 'number' && Number.isInteger(p.badge) && p.badge >= 0
         ? p.badge
         : undefined,
+    tag: typeof p.tag === 'string' ? p.tag : undefined,
+    expires_at: typeof p.expires_at === 'string' ? p.expires_at : undefined,
   };
 }
 
 /**
  * Declarative Web Push (WebKit, iOS 18.4+): shown without running the service
  * worker; the worker's push handler shows the same JSON on older clients.
- * `tag` is the outbox id, so a retry replaces rather than duplicates.
+ * `tag` is the outbox id, so a retry replaces rather than duplicates. A row
+ * with its own tag (a Dose Reminder) also replaces the one before it, and
+ * `renotify` makes that one alert again.
  * `app_badge` (a string in WebKit's format) sets the Home Screen badge.
  */
 export function declarativePushPayload(
@@ -142,7 +147,7 @@ export function declarativePushPayload(
       title: payload.title,
       ...(payload.body ? { body: payload.body } : {}),
       navigate: new URL(payload.url ?? '/', appOrigin).href,
-      tag: outboxId,
+      ...(payload.tag ? { tag: payload.tag, renotify: true } : { tag: outboxId }),
       ...(payload.badge === undefined ? {} : { app_badge: String(payload.badge) }),
     },
   });
@@ -168,9 +173,30 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+class ExpiredError extends Error {
+  constructor() {
+    super('expired');
+  }
+}
+
+/** Seconds the push service may keep this push, from now. */
+function ttlSeconds(payload: PushPayload): number {
+  if (payload.expires_at === undefined) return DEFAULT_PUSH_TTL_SECONDS;
+  const left = Math.floor((Date.parse(payload.expires_at) - Date.now()) / 1000);
+  if (Number.isNaN(left)) throw new InvalidPayloadError();
+  if (left <= 0) throw new ExpiredError();
+  return left;
+}
+
 // Error text kept free of endpoints, keys and payload text.
 function describeFailure(error: unknown): string {
-  if (error instanceof TimeoutError || error instanceof InvalidPayloadError) return error.message;
+  if (
+    error instanceof TimeoutError ||
+    error instanceof InvalidPayloadError ||
+    error instanceof ExpiredError
+  ) {
+    return error.message;
+  }
   return 'network error';
 }
 
@@ -179,6 +205,7 @@ async function sendPush(
   deps: SenderDeps,
 ): Promise<OutboxResult & { statuses: number[] }> {
   const payload = readPushPayload(row.payload);
+  const ttl = ttlSeconds(payload);
   const gone: string[] = [];
   const delivered: string[] = [];
   const errors: string[] = [];
@@ -189,7 +216,7 @@ async function sendPush(
       const message: PushMessage = {
         payload: declarativePushPayload(row.id, payload, sub.app_origin),
         urgency: 'high',
-        ttl: PUSH_TTL_SECONDS,
+        ttl,
       };
       const target = { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } };
       try {
@@ -209,9 +236,12 @@ async function sendPush(
 
   const order = (ids: string[]) =>
     (row.subscriptions ?? []).map((s) => s.id).filter((id) => ids.includes(id));
+  // A retry goes to every device again, and a tagged push would alert again on
+  // those that have it: one device is enough.
+  const failure = payload.tag && delivered.length > 0 ? undefined : errors[0];
   return {
     outboxId: row.id,
-    error: errors[0] ?? (delivered.length === 0 ? 'no push subscriptions' : null),
+    error: failure ?? (delivered.length === 0 ? 'no push subscriptions' : null),
     goneSubscriptionIds: order(gone),
     deliveredSubscriptionIds: order(delivered),
     statuses,

@@ -29,12 +29,15 @@ All times are wall-clock Asia/Jerusalem. Everything else below is fixed, not a s
 ## Dose Reminder
 
 - **Trigger:** a Dose's `due_at`. As Needed Doses get no Reminder.
-- **Grouping:** all Doses due in the same minute share one push ("Medication A, Medication B due").
-- **Re-send:** if any Dose from the push is still pending 30 minutes later, one re-send. Nothing after that.
-- **Snooze:** fixed 30 minutes, repeatable. Snoozing replaces the pending re-send with a push 30 minutes from the snooze. No snooze or re-send is sent after the Confirmation Window ends.
-- **Tap:** opens **Due Doses**, listing every still-pending Dose from that push, each with **Taken / Skip / Snooze**, plus **All taken**.
+- **Repeats:** while the Dose is pending, it is reminded again every 10 minutes until 3 hours after `due_at`: due at 08:00, repeated from 08:10 to 11:00. After that it stays open in the app, without pushes, until its Confirmation Window ends. Taken, Skip and archiving stop the repeats. The minutes are real ones, so a daylight-saving day changes nothing.
+- **Grouping:** the owner's waiting Doses share one push ("Medication A, Medication B due"). Every push names all Doses still being reminded and not snoozed, and restarts the 10 minutes. A newly due Dose is still reminded at its due time. Example: Doses due at 08:00 and 08:05 share the 08:05 push, and the next one goes at 08:15.
+- **Snooze:** fixed 30 minutes, repeatable, for one Dose. No push names it until the snooze ends; it is reminded then, and repeats again until its 3 hours are over. A snooze that ends later than that still sends its one push. Nothing is sent after the Confirmation Window ends.
+- **On the phone:** a Dose Reminder replaces the previous one and still alerts. An undelivered push expires before the next repeat, so a phone coming back online doesn't get several at once. A push that hasn't been sent yet is dropped once a newer one exists, or once none of its Doses is waiting (all answered, snoozed or archived).
+- **Delivery problems:** a Dose Reminder that failed until it was replaced or expired shows the banner. There is at most one per owner, and it goes away once a later Dose Reminder is delivered.
+- **After an outage** of the per-minute job, each owner gets one push, however many were missed. It also names a Dose that never got its first Reminder, even one over 3 hours old; that one isn't repeated.
+- **Tap:** opens **Due Doses**, listing every still-pending Dose from that push (an older push still opens its own Doses), each with **Taken / Skip / Snooze**, plus **All taken**.
 - **Confirmation Window:** a pending Dose becomes *missed* **48 hours after `due_at`**. These are real hours, so a daylight-saving day doesn't stretch or shorten them. The next Dose of the same Stock Item doesn't end the window, so several Doses of one item can be pending at once: each is listed with its own due time, gets its own Reminder and counts in the badge. No push when it becomes missed. A missed Dose can still be changed to taken.
-- **Answered offline:** the server can't know about an Answer that hasn't been sent, so it may still send the Reminder, its re-send, or mark the Dose missed. The Answer's tap time settles it once it arrives ([data-model.md](data-model.md#answers)). Reminders sent meanwhile are not listed in the app.
+- **Answered offline:** the server can't know about an Answer that hasn't been sent, so it may still send the Reminder, repeat it, or mark the Dose missed. The Answer's tap time settles it once it arrives ([data-model.md](data-model.md#answers)). Reminders sent meanwhile are not listed in the app.
 
 ## Appointment Reminder
 

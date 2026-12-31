@@ -3,8 +3,8 @@
 // service worker API they use so they compile and test outside a worker.
 //
 // A push carries the sender's Declarative Web Push JSON
-// ({ web_push: 8030, notification: { title, body, navigate, tag } }). iOS 18.4+
-// shows it without running the worker; elsewhere handlePush shows the same
+// ({ web_push: 8030, notification: { title, body, navigate, tag, renotify } }). iOS
+// 18.4+ shows it without running the worker; elsewhere handlePush shows the same
 // notification and sets the Home Screen badge from `app_badge`. Tapping it opens (or focuses) the app at `navigate`, only
 // within the app's own origin.
 
@@ -25,7 +25,7 @@ export interface NotificationClickEventLike extends ExtendableEventLike {
 export interface RegistrationLike {
   showNotification(
     title: string,
-    options: { body?: string; tag?: string; data: { url: string } },
+    options: { body?: string; tag?: string; renotify?: boolean; data: { url: string } },
   ): Promise<void>;
 }
 
@@ -53,6 +53,7 @@ interface DeclarativeNotification {
   body?: unknown;
   navigate?: unknown;
   tag?: unknown;
+  renotify?: unknown;
   app_badge?: unknown;
 }
 
@@ -109,6 +110,8 @@ export function handlePush(
       registration.showNotification(text(notification.title) ?? DEFAULT_TITLE, {
         body: text(notification.body),
         tag: text(notification.tag),
+        // Browsers refuse renotify without a tag.
+        ...(notification.renotify === true && text(notification.tag) ? { renotify: true } : {}),
         data: { url: text(notification.navigate) ?? '/' },
       }),
       count === undefined ? undefined : updateBadge(badge, count),

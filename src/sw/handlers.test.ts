@@ -63,6 +63,21 @@ describe('handlePush', () => {
     });
   });
 
+  it('a repeated Dose Reminder replaces the previous notification and alerts again', async () => {
+    const showNotification = vi.fn(async () => {});
+    const event = fakePushEvent(
+      declarative({ title: 'Medication A due', tag: 'dose-reminder', renotify: true }),
+    );
+
+    handlePush(event, { showNotification });
+    await Promise.all(event.waited);
+
+    expect(showNotification).toHaveBeenCalledWith(
+      'Medication A due',
+      expect.objectContaining({ tag: 'dose-reminder', renotify: true }),
+    );
+  });
+
   it('still shows a notification when the push has no payload', async () => {
     const showNotification = vi.fn(async () => {});
     const event = fakePushEvent(undefined);
