@@ -119,7 +119,7 @@ The owner's notes on what happened at an **Appointment**, written after it.
 _Avoid_: Notes (for this specific meaning)
 
 **Work Calendar Invite**:
-The neutral-titled calendar invitation the app emails to the owner's work address so an **Appointment** blocks their time.
+The calendar invitation the app emails to the owner's work address so an **Appointment** blocks their time. It shows the Appointment's title and time, and nothing else about it.
 _Avoid_: Sync, Outlook event
 
 ### Alerts

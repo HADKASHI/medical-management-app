@@ -51,11 +51,13 @@ The details are on the screen each push opens, behind the device lock. Owner set
 
 ## Work Calendar Invite content
 
-Only the neutral title **"Personal appointment"** ([ADR 0001](../adr/0001-work-calendar-via-email-invites.md)) and the time (including Travel Buffers). No location, no description, and no attendees besides the owner's work address. The employer's systems therefore see when the owner is busy, but not why.
+Only the Appointment's **Title** ([ADR 0008](../adr/0008-invites-carry-the-title.md)) and the time (including Travel Buffers). No provider, location or notes, and no attendees besides the owner's work address. The employer's systems, and Resend, which carries the email, therefore see when the owner is busy and whatever the Title says. For a sensitive Appointment, the owner uses a vague Title or turns "Send to work calendar" off.
+
+A cancellation carries the title last sent, so it reveals nothing new. Appointments sent before ADR 0008 stay "Personal appointment" until their Title, time or Travel Buffer changes.
 
 ## Outbox and logs
 
-- **Outbox rows** hold only what is sent (the push text above, or the neutral invite), plus ids, kind, status, attempts and last error.
+- **Outbox rows** hold only what is sent (the push text above, or the invite with its Title), plus ids, kind, status, attempts and last error.
 - **Retention:** sent rows are deleted **30 days** after sending. Failed rows stay until the owner dismisses the "Delivery problems" banner, and are then deleted.
 - **Logs** (Edge Function, Worker, `raise` in SQL) record only ids, kinds, status codes and error messages. Never payload text, push endpoints or keys, email addresses, tokens or any domain field.
 
@@ -100,7 +102,7 @@ Production data never goes to the local dev stack, to CI, or to an AI tool's con
 
 ## Admin accounts
 
-Whoever controls these accounts controls every owner's data or its delivery path, so each needs 2FA: **Supabase, GitHub, Cloudflare, Resend**, and the **personal email account** used for password reset. The Resend account is registered on the **work address** that gets the invites ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)), so its recovery depends on the work mailbox. The employer's systems can see Resend's account emails, but never appointment details.
+Whoever controls these accounts controls every owner's data or its delivery path, so each needs 2FA: **Supabase, GitHub, Cloudflare, Resend**, and the **personal email account** used for password reset. The Resend account is registered on the **work address** that gets the invites ([ADR 0005](../adr/0005-invites-from-resend-test-sender-no-domain.md)), so its recovery depends on the work mailbox. The employer's systems can see Resend's account emails, and the Titles and times in the invites.
 
 ## Threat list
 
@@ -114,7 +116,7 @@ Whoever controls these accounts controls every owner's data or its delivery path
 | Public-repo mistake (secret or real data committed) | push protection, gitleaks, made-up data only | rotate any secret; treat real data as exposed and remove it from history |
 | Admin account takeover | 2FA on all admin accounts | recover the account, rotate every secret it held |
 | Shoulder-surfing the lock screen | minimal push text; Show Previews → When Unlocked | none needed |
-| Employer reading the calendar | neutral, detail-free invites | none needed |
+| Employer reading the calendar | invites show only the Title and time; the form says so | use a vague Title or turn "Send to work calendar" off |
 | Work mailbox lost (leaving the job, IT disables it) | invites are only needed while employed | keepalive alerts stop arriving, so Supabase's pause-warning email to the project admin is the remaining alarm; move Resend to a personal address with an own domain if alerts are still wanted |
 
 ## Accepted risks
@@ -123,6 +125,6 @@ Whoever controls these accounts controls every owner's data or its delivery path
 - Supabase staff could access the data under its DPA. There is no published staff-access policy, and there is no SOC 2 report or BAA on Free.
 - No leaked-password check and no session time-box on Free (mitigated by TOTP).
 - Logs are kept for 1 day only, so after-the-fact investigation is limited.
-- The employer sees appointment times and Travel Buffers.
+- The employer and Resend see the Titles, times and Travel Buffers of Appointments sent to the work calendar.
 - Saved data can be read offline on an unlocked device for 7 days after its last connection, even after "Sign out everywhere".
 - Unsent Answers are lost if the app is deleted, its data is cleared or the device is lost.

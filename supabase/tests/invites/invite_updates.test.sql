@@ -68,14 +68,14 @@ select results_eq(
 
 select tests.as_owner();
 update public.appointments
-set title = 'Physiotherapy follow-up', notes = 'Bring the referral', provider = 'Clinic A',
+set notes = 'Bring the referral', provider = 'Clinic A',
     location = 'Example Street 1', visit_summary = 'Exercises twice a day'
 where id = (select id from appt);
 
 reset role;
 select is_empty(
   $$ select * from pg_temp.sent() $$,
-  'editing the title, notes, provider, location or Visit Summary sends nothing'
+  'editing the notes, provider, location or Visit Summary sends nothing'
 );
 select is(
   (select invite_sequence from public.appointments), 2,

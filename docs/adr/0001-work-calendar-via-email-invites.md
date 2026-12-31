@@ -1,6 +1,6 @@
 # Work calendar via email invites, not Microsoft Graph
 
-Appointments must block the owner's work free/busy, but the work Microsoft 365 tenant won't let users register apps or consent to calendar access, and IT won't approve one. So the backend emails standard iCalendar invites (`METHOD:REQUEST`/`CANCEL`, a stable UID per appointment, an increasing SEQUENCE) to the work address. A Copilot calendar instruction in the owner's Outlook, scoped to the app's sender address, accepts them automatically. Invites always carry the neutral title "Personal appointment"; real details stay in the app.
+Appointments must block the owner's work free/busy, but the work Microsoft 365 tenant won't let users register apps or consent to calendar access, and IT won't approve one. So the backend emails standard iCalendar invites (`METHOD:REQUEST`/`CANCEL`, a stable UID per appointment, an increasing SEQUENCE) to the work address. A Copilot calendar instruction in the owner's Outlook, scoped to the app's sender address, accepts them automatically. Invites carried the neutral title "Personal appointment" until [ADR 0008](0008-invites-carry-the-title.md); they now carry the Appointment's Title, and its other details stay in the app.
 
 ## Considered Options
 

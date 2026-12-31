@@ -51,7 +51,7 @@ The goal: adding a unit or integration test means **dropping one file in a known
 ## Unit tests (Vitest)
 
 - **Files:** `foo.test.ts` next to `foo.ts`. One Vitest config with two projects: `node` (sender core, helpers) and `jsdom` (React and service worker code).
-- **Sender core:** the outbox sender's logic lives in `supabase/functions/_shared/` as **runtime-neutral TypeScript** (no `Deno.*` or `npm:` imports), so Vitest runs it in Node. It takes a `PushPort` and a `MailPort`; tests pass **fakes** that record calls and return scripted results (201, 404/410, 500, timeout). They check the push payload (Declarative Web Push format), the iMIP/ICS text (UID, SEQUENCE, METHOD REQUEST/CANCEL, neutral title, buffers), and how each result is reported back. The real `@negrel/webpush` and Resend adapters are thin and not unit-tested.
+- **Sender core:** the outbox sender's logic lives in `supabase/functions/_shared/` as **runtime-neutral TypeScript** (no `Deno.*` or `npm:` imports), so Vitest runs it in Node. It takes a `PushPort` and a `MailPort`; tests pass **fakes** that record calls and return scripted results (201, 404/410, 500, timeout). They check the push payload (Declarative Web Push format), the iMIP/ICS text (UID, SEQUENCE, METHOD REQUEST/CANCEL, title, buffers), and how each result is reported back. The real `@negrel/webpush` and Resend adapters are thin and not unit-tested.
 - **React:** component tests only for screens with their own logic (e.g. Due Doses with "All taken", Restock entered in packs). Data hooks are mocked at the TanStack Query hook boundary, not at `fetch`. Purely presentational screens get no tests.
 - **Service worker:** `push` and `notificationclick` handlers are plain functions tested with fake events.
 
@@ -61,7 +61,7 @@ The goal: adding a unit or integration test means **dropping one file in a known
   1. sign in;
   2. a due Dose (made by `app.tick()` at a set `app.now`) is taken from Due Doses, and stock goes down;
   3. a Restock in packs raises stock and clears a Low Stock Alert;
-  4. creating an Appointment shows it and leaves an invite row in the outbox;
+  4. creating, renaming and cancelling an Appointment emails its Title to the work calendar: the real `send-outbox` function, run with Deno, sends to a fake Resend server (`e2e/invite-sender.ts`). This needs `deno` on the PATH (CI pins v2.5.6). It proves what we send, not how Resend or Outlook treat it;
   5. a Dose taken offline waits, survives a reload, and is sent once the connection returns, lowering stock once.
 - Add a flow when a bug escapes that only a whole-flow test would have caught, not to cover every screen.
 
@@ -89,4 +89,4 @@ Run on the owner's iPhone before the first release and after changes to push, th
 - [ ] A real Dose Reminder arrives on time; tapping it opens Due Doses; Taken reduces stock.
 - [ ] The Home Screen badge shows pending Doses plus Alerts.
 - [ ] In airplane mode for over an hour, the app still opens; a Dose that came due meanwhile can be taken; back online, it is sent with the time it was tapped.
-- [ ] A new Appointment's invite lands on the work calendar; editing its time or a Travel Buffer moves the event (no duplicate); editing only its notes changes nothing; cancelling it, deleting it or turning "send to work calendar" off removes the event; turning it back on adds it again.
+- [ ] A new Appointment's invite lands on the work calendar with its Title (use a made-up one); renaming it changes the title of the same event; editing its time or a Travel Buffer moves the event (no duplicate); editing only its notes changes nothing; cancelling it, deleting it or turning "send to work calendar" off removes the event; turning it back on adds it again.
