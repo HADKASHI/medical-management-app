@@ -18,27 +18,6 @@ order by o.created_at;
 
 grant select on pushes to authenticated;
 
--- A Stock Item with a single Dose, due at the given time.
-create function pg_temp.make_dose(
-  name text, due_at timestamptz, kind public.stock_item_kind default 'medication'
-) returns void
-language plpgsql as $$
-declare
-  due_local timestamp := due_at at time zone 'Asia/Jerusalem';
-begin
-  perform tests.at(due_at - interval '1 day');
-  perform tests.make_schedule(tests.make_stock_item(name => make_dose.name, kind => make_dose.kind),
-    times => array[to_char(due_local, 'HH24:MI')],
-    pattern => 'every_n_days', interval_days => 365, effective_from => due_local::date);
-end;
-$$;
-
-create function pg_temp.dose_id(name text) returns uuid
-language sql as $$
-  select d.id from public.doses d join public.stock_items i on i.id = d.stock_item_id
-  where i.name = dose_id.name;
-$$;
-
 -- The per-minute job, every minute from one time to another, both included.
 create function pg_temp.tick_from(first timestamptz, last timestamptz) returns void
 language plpgsql as $$
@@ -53,7 +32,7 @@ $$;
 
 -- Reminded when due, then every 10 minutes for 3 hours -----------------------------
 
-select pg_temp.make_dose('Medication A', '2026-01-05 08:00+02');
+select tests.make_single_dose('Medication A', '2026-01-05 08:00+02');
 select pg_temp.tick_from('2026-01-05 07:58+02', '2026-01-05 11:30+02');
 
 select results_eq(
@@ -66,12 +45,12 @@ select results_eq(
 
 -- Waiting Doses share each push ------------------------------------------------------
 
-select pg_temp.make_dose('Medication B', '2026-01-06 08:00+02');
-select pg_temp.make_dose('Medication C', '2026-01-06 08:05+02');
+select tests.make_single_dose('Medication B', '2026-01-06 08:00+02');
+select tests.make_single_dose('Medication C', '2026-01-06 08:05+02');
 select pg_temp.tick_from('2026-01-06 08:00+02', '2026-01-06 08:20+02');
-select tests.answer(pg_temp.dose_id('Medication B'), 'taken');
+select tests.answer(tests.dose_id('Medication B'), 'taken');
 select pg_temp.tick_from('2026-01-06 08:21+02', '2026-01-06 08:30+02');
-select tests.answer(pg_temp.dose_id('Medication C'), 'skipped');
+select tests.answer(tests.dose_id('Medication C'), 'skipped');
 select pg_temp.tick_from('2026-01-06 08:31+02', '2026-01-06 09:00+02');
 
 select results_eq(
@@ -106,7 +85,7 @@ select results_eq(
   'each push keeps its own Doses, so an older one still opens the ones it named'
 );
 
-select pg_temp.make_dose('Medication D', '2026-01-07 08:00+02');
+select tests.make_single_dose('Medication D', '2026-01-07 08:00+02');
 select pg_temp.tick_from('2026-01-07 08:00+02', '2026-01-07 08:05+02');
 select public.archive_stock_item((select id from public.stock_items where name = 'Medication D'));
 select pg_temp.tick_from('2026-01-07 08:06+02', '2026-01-07 08:30+02');
@@ -118,8 +97,8 @@ select results_eq(
 );
 
 -- Medication E's 3 hours end at 15:00, just before Medication F is due.
-select pg_temp.make_dose('Medication E', '2026-01-07 12:00+02');
-select pg_temp.make_dose('Medication F', '2026-01-07 15:05+02');
+select tests.make_single_dose('Medication E', '2026-01-07 12:00+02');
+select tests.make_single_dose('Medication F', '2026-01-07 15:05+02');
 select pg_temp.tick_from('2026-01-07 12:00+02', '2026-01-07 15:05+02');
 
 select results_eq(
@@ -149,11 +128,11 @@ select results_eq(
 
 -- Snooze pauses one Dose for 30 minutes ----------------------------------------------
 
-select pg_temp.make_dose('Medication H', '2026-01-09 08:00+02');
-select pg_temp.make_dose('Medication I', '2026-01-09 08:00+02');
+select tests.make_single_dose('Medication H', '2026-01-09 08:00+02');
+select tests.make_single_dose('Medication I', '2026-01-09 08:00+02');
 select pg_temp.tick_from('2026-01-09 08:00+02', '2026-01-09 08:12+02');
 select tests.at('2026-01-09 08:12:30+02');
-select public.snooze_dose(pg_temp.dose_id('Medication H'));
+select public.snooze_dose(tests.dose_id('Medication H'));
 select pg_temp.tick_from('2026-01-09 08:13+02', '2026-01-09 09:00+02');
 
 select results_eq(
@@ -168,7 +147,7 @@ select results_eq(
   'a snoozed Dose is left out for 30 minutes, without pausing the others, then joins the repeats'
 );
 
-select tests.answer(pg_temp.dose_id('Medication I'), 'taken');
+select tests.answer(tests.dose_id('Medication I'), 'taken');
 select pg_temp.tick_from('2026-01-09 09:01+02', '2026-01-09 11:30+02');
 
 select results_eq(
@@ -178,9 +157,9 @@ select results_eq(
 );
 
 select tests.at('2026-01-09 12:00+02');
-select public.snooze_dose(pg_temp.dose_id('Medication H'));
+select public.snooze_dose(tests.dose_id('Medication H'));
 select pg_temp.tick_from('2026-01-09 12:01+02', '2026-01-09 13:00+02');
-select public.snooze_dose(pg_temp.dose_id('Medication H'));
+select public.snooze_dose(tests.dose_id('Medication H'));
 select pg_temp.tick_from('2026-01-09 13:01+02', '2026-01-09 14:00+02');
 
 select results_eq(
@@ -191,9 +170,9 @@ select results_eq(
 
 -- Nothing after the Confirmation Window: Medication H's ends on 11 January at 08:00.
 select tests.at('2026-01-11 07:25+02');
-select public.snooze_dose(pg_temp.dose_id('Medication H'));
+select public.snooze_dose(tests.dose_id('Medication H'));
 select pg_temp.tick_from('2026-01-11 07:26+02', '2026-01-11 07:56+02');
-select public.snooze_dose(pg_temp.dose_id('Medication H'));
+select public.snooze_dose(tests.dose_id('Medication H'));
 select pg_temp.tick_from('2026-01-11 07:57+02', '2026-01-11 08:30+02');
 
 select results_eq(
@@ -216,9 +195,9 @@ select is_empty(
 
 -- Each owner has their own pushes ----------------------------------------------------
 
-select pg_temp.make_dose('Medication K', '2026-01-12 08:00+02');
+select tests.make_single_dose('Medication K', '2026-01-12 08:00+02');
 select tests.as_stranger();
-select pg_temp.make_dose('Medication X', '2026-01-12 08:05+02');
+select tests.make_single_dose('Medication X', '2026-01-12 08:05+02');
 select pg_temp.tick_from('2026-01-12 08:00+02', '2026-01-12 08:16+02');
 
 reset role;
@@ -240,9 +219,9 @@ select tests.as_owner();
 -- The job stops after 08:00 and is back at 12:00. Medication L was already
 -- reminded and is over 3 hours old, as Doses are that were waiting when the
 -- repeats shipped. Medications M and N were never reminded.
-select pg_temp.make_dose('Medication L', '2026-01-13 08:00+02');
-select pg_temp.make_dose('Medication M', '2026-01-13 08:30+02');
-select pg_temp.make_dose('Medication N', '2026-01-13 10:45+02');
+select tests.make_single_dose('Medication L', '2026-01-13 08:00+02');
+select tests.make_single_dose('Medication M', '2026-01-13 08:30+02');
+select tests.make_single_dose('Medication N', '2026-01-13 10:45+02');
 select tests.tick_at('2026-01-13 08:00+02');
 select pg_temp.tick_from('2026-01-13 12:00+02', '2026-01-13 12:25+02');
 
@@ -256,8 +235,8 @@ select results_eq(
 
 -- Supplies are reminded the same way -------------------------------------------------
 
-select pg_temp.make_dose('Medication P', '2026-01-14 08:00+02');
-select pg_temp.make_dose('Supply P', '2026-01-14 08:00+02', kind => 'supply');
+select tests.make_single_dose('Medication P', '2026-01-14 08:00+02');
+select tests.make_single_dose('Supply P', '2026-01-14 08:00+02', kind => 'supply');
 select pg_temp.tick_from('2026-01-14 08:00+02', '2026-01-14 08:10+02');
 
 select results_eq(
@@ -269,7 +248,7 @@ select results_eq(
 -- Real minutes on the daylight-saving days -------------------------------------------
 
 -- Spring forward, Fri 27 March 2026 02:00 -> 03:00.
-select pg_temp.make_dose('Medication S', '2026-03-27 01:45+02');
+select tests.make_single_dose('Medication S', '2026-03-27 01:45+02');
 select pg_temp.tick_from('2026-03-27 01:45+02', '2026-03-27 06:30+03');
 
 select results_eq(
@@ -280,7 +259,7 @@ select results_eq(
 );
 
 -- Fall back, Sun 25 October 2026 02:00 -> 01:00.
-select pg_temp.make_dose('Medication T', '2026-10-25 00:30+03');
+select tests.make_single_dose('Medication T', '2026-10-25 00:30+03');
 select pg_temp.tick_from('2026-10-25 00:30+03', '2026-10-25 04:00+02');
 
 select results_eq(
@@ -293,13 +272,13 @@ select results_eq(
 -- Snooze is the owner's only, and for a pending Dose only ----------------------------
 
 select throws_ok(
-  $$ select public.snooze_dose(pg_temp.dose_id('Medication B')) $$,
+  $$ select public.snooze_dose(tests.dose_id('Medication B')) $$,
   '22023',
   null,
   'an answered Dose cannot be snoozed'
 );
 
-create temporary table owner_dose as select pg_temp.dose_id('Medication T') as id;
+create temporary table owner_dose as select tests.dose_id('Medication T') as id;
 grant select on owner_dose to authenticated;
 
 select tests.as_stranger();

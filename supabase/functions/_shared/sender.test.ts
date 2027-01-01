@@ -115,7 +115,7 @@ describe('drainOutbox: push', () => {
     expect(DEFAULT_PUSH_TTL_SECONDS).toBeLessThanOrEqual(30 * 60);
   });
 
-  describe('a Dose Reminder: a push with a tag and an expiry', () => {
+  describe('a Dose Reminder: a push with a tag, an expiry and its id', () => {
     const reminder = (overrides: Partial<ClaimedOutboxRow> = {}) =>
       pushRow({
         payload: {
@@ -123,6 +123,7 @@ describe('drainOutbox: push', () => {
           url: '/due-doses',
           tag: 'dose-reminder',
           expires_at: '2026-01-05T06:09:00+00:00',
+          dose_reminder_id: 'reminder-1',
         },
         ...overrides,
       });

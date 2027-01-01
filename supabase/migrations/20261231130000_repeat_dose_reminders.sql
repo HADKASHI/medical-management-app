@@ -16,8 +16,8 @@ where snoozed_until <= date_trunc('minute', reminded_at) + interval '30 minutes'
 
 drop index public.doses_reminder_due_idx;
 
--- Whether a Dose is waiting for an Answer: due, still pending and not snoozed.
-create or replace function app.dose_waiting(d public.doses)
+-- Whether a push may name the Dose now: due, still pending and not snoozed.
+create or replace function app.dose_remindable(d public.doses)
 returns boolean
 language sql
 stable
@@ -30,8 +30,9 @@ $$;
 
 -- A push: lock-screen title and body (keep them minimal, privacy-security.md)
 -- and the app path the tap opens. With a tag it replaces the previous push
--- with that tag on the phone. It is not sent or shown after expires_at.
--- dose_reminder_id marks a Dose Reminder (app.settle_dose_reminders()).
+-- with that tag on the phone and alerts again. It is not sent or shown after expires_at.
+-- dose_reminder_id marks a Dose Reminder (app.settle_dose_reminders()), which
+-- is sent once one device accepted it.
 drop function app.enqueue_push(uuid, text, text, text);
 create function app.enqueue_push(
   owner uuid,
@@ -56,6 +57,21 @@ as $$
   );
 $$;
 
+-- What a Dose Reminder says: its Doses that may still be reminded. Null: none.
+create or replace function app.dose_reminder_title(dose_reminder_id uuid)
+returns text
+language sql
+stable
+set search_path = ''
+as $$
+  select string_agg(distinct i.name, ', ' order by i.name) || ' due'
+  from public.dose_reminder_doses rd
+  join public.doses d on d.id = rd.dose_id
+  join public.stock_items i on i.id = d.stock_item_id
+  where rd.dose_reminder_id = dose_reminder_title.dose_reminder_id
+    and app.dose_remindable(d);
+$$;
+
 -- One push per owner when any of their waiting Doses needs one, naming all of
 -- them, which restarts the 10 minutes. After an outage of the per-minute job
 -- that is still one push, whatever was missed, and it also names a Dose never
@@ -77,23 +93,17 @@ declare
 begin
   for push in
     with waiting as (
-      select d.id, d.owner_id, d.stock_item_id,
-             owed.owed
-               or date_trunc('minute', d.reminded_at) + repeat_every <= now_ as needs_push
+      select d.id, d.owner_id, d.due_at, d.reminded_at,
+             -- a push whatever its age: its first Reminder, or its snooze ended
+             d.reminded_at is null or d.snoozed_until is not null as owed
       from public.doses d
-      -- Owed a push whatever its age: its first Reminder, or its snooze ended.
-      cross join lateral (
-        select d.reminded_at is null or d.snoozed_until is not null as owed
-      ) owed
-      where app.dose_waiting(d)
-        and (owed.owed or date_trunc('minute', now_) <= d.due_at + repeat_for)
+      where app.dose_remindable(d)
     )
-    select w.owner_id, array_agg(w.id) as dose_ids,
-           string_agg(distinct i.name, ', ' order by i.name) as names
+    select w.owner_id, array_agg(w.id) as dose_ids
     from waiting w
-    join public.stock_items i on i.id = w.stock_item_id
+    where w.owed or date_trunc('minute', now_) <= w.due_at + repeat_for
     group by w.owner_id
-    having bool_or(w.needs_push)
+    having bool_or(w.owed or date_trunc('minute', w.reminded_at) + repeat_every <= now_)
   loop
     insert into public.dose_reminders (owner_id, sent_at)
     values (push.owner_id, now_)
@@ -104,7 +114,7 @@ begin
 
     perform app.enqueue_push(
       push.owner_id,
-      push.names || ' due',
+      app.dose_reminder_title(reminder_id),
       null,
       '/due-doses?reminder=' || reminder_id,
       tag => 'dose-reminder',
@@ -114,16 +124,18 @@ begin
 
     update public.doses d
     set reminded_at = now_,
-        snoozed_until = null
+        -- unless it was snoozed just now
+        snoozed_until = case when d.snoozed_until > now_ then d.snoozed_until end
     where d.id = any (push.dose_ids);
   end loop;
 end;
 $$;
 
 -- Dose Reminders in the outbox that must not be sent any more: the owner has a
--- newer one, it has expired, or none of its Doses is waiting. One that failed
--- until it was replaced or expired is a Delivery problem; any other is just
--- dropped. An owner keeps one failed Dose Reminder at most, and none once a
+-- newer one, it has expired, or none of its Doses may be reminded. One that was
+-- tried in vain until it was replaced or expired is a Delivery problem; any
+-- other is just dropped. One that may still be sent names only the Doses that
+-- may still be reminded. An owner keeps one failed Dose Reminder at most, and none once a
 -- later one is delivered. A row the sender is busy with is left until it is
 -- reported, or can be claimed again.
 create or replace function app.settle_dose_reminders()
@@ -136,7 +148,7 @@ declare
   unsent record;
 begin
   for unsent in
-    select o.id, o.last_error is not null as has_failed,
+    select o.id, o.attempts > 0 as tried, o.payload ->> 'title' as title,
            (o.payload ->> 'expires_at')::timestamptz <= now_
              or exists (
                select 1 from public.outbox newer
@@ -144,23 +156,21 @@ begin
                  and newer.payload ? 'dose_reminder_id'
                  and newer.created_at > o.created_at
              ) as too_late,
-           exists (
-             select 1
-             from public.dose_reminder_doses rd
-             join public.doses d on d.id = rd.dose_id
-             where rd.dose_reminder_id = (o.payload ->> 'dose_reminder_id')::uuid
-               and app.dose_waiting(d)
-           ) as needed
+           app.dose_reminder_title((o.payload ->> 'dose_reminder_id')::uuid) as title_now
     from public.outbox o
     where o.payload ? 'dose_reminder_id'
       and (o.status = 'pending' or app.outbox_due(o))
     for update of o skip locked
   loop
-    if unsent.needed and not unsent.too_late then
-      continue;
-    elsif unsent.needed and unsent.has_failed then
+    if unsent.title_now is not null and not unsent.too_late then
       update public.outbox o
-      set status = 'failed', failed_at = now_, claimed_at = null
+      set payload = o.payload || jsonb_build_object('title', unsent.title_now)
+      where o.id = unsent.id
+        and unsent.title <> unsent.title_now;
+    elsif unsent.title_now is not null and unsent.tried then
+      update public.outbox o
+      set status = 'failed', failed_at = now_, claimed_at = null,
+          last_error = coalesce(o.last_error, 'the sender did not report')
       where o.id = unsent.id;
     else
       delete from public.outbox o where o.id = unsent.id;
@@ -313,7 +323,8 @@ $$;
 -- Grants ----------------------------------------------------------------------------
 
 revoke execute on function
-  app.dose_waiting(public.doses),
+  app.dose_remindable(public.doses),
+  app.dose_reminder_title(uuid),
   app.enqueue_push(uuid, text, text, text, text, timestamptz, uuid),
   app.enqueue_dose_reminders(),
   app.settle_dose_reminders(),

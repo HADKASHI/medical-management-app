@@ -3,28 +3,9 @@
 -- repeat. "Delivery problems" shows at most one that didn't get through, until
 -- a later one does. The test plays the sender: it claims rows and reports them.
 begin;
-select plan(19);
+select plan(21);
 
 select tests.as_owner();
-
--- A Stock Item with a single Dose, due at the given time.
-create function pg_temp.make_dose(name text, due_at timestamptz) returns void
-language plpgsql as $$
-declare
-  due_local timestamp := due_at at time zone 'Asia/Jerusalem';
-begin
-  perform tests.at(due_at - interval '1 day');
-  perform tests.make_schedule(tests.make_stock_item(name => make_dose.name),
-    times => array[to_char(due_local, 'HH24:MI')],
-    pattern => 'every_n_days', interval_days => 365, effective_from => due_local::date);
-end;
-$$;
-
-create function pg_temp.dose_id(name text) returns uuid
-language sql as $$
-  select d.id from public.doses d join public.stock_items i on i.id = d.stock_item_id
-  where i.name = dose_id.name;
-$$;
 
 -- The sender claims what is due at a time: the titles it would send.
 create function pg_temp.claim_at(at timestamptz) returns text[]
@@ -60,7 +41,7 @@ language sql as $$ select count(*)::int from public.delivery_problems $$;
 
 -- On the phone ------------------------------------------------------------------------
 
-select pg_temp.make_dose('Medication A', '2026-01-05 08:00+02');
+select tests.make_single_dose('Medication A', '2026-01-05 08:00+02');
 select tests.tick_at('2026-01-05 08:00:02+02');
 
 select results_eq(
@@ -72,7 +53,7 @@ select results_eq(
 -- Replaced by a newer one -------------------------------------------------------------
 
 -- Not even claimed: the 08:00 push is still pending when Medication B is due.
-select pg_temp.make_dose('Medication B', '2026-01-05 08:05+02');
+select tests.make_single_dose('Medication B', '2026-01-05 08:05+02');
 select tests.tick_at('2026-01-05 08:05+02');
 select public.send_test_notification();
 
@@ -86,8 +67,8 @@ select pg_temp.report('Medication A, Medication B due');
 select pg_temp.report('Test notification');
 
 -- In flight when the newer one is made, and only then reported.
-select pg_temp.make_dose('Medication C', '2026-01-06 08:00+02');
-select pg_temp.make_dose('Medication D', '2026-01-06 08:03+02');
+select tests.make_single_dose('Medication C', '2026-01-06 08:00+02');
+select tests.make_single_dose('Medication D', '2026-01-06 08:03+02');
 select tests.tick_at('2026-01-06 08:00+02');
 select pg_temp.claim_at('2026-01-06 08:00+02');
 select tests.tick_at('2026-01-06 08:03+02');
@@ -107,8 +88,8 @@ select is(
 select is(pg_temp.problems(), 0, 'nor a Delivery problem, as the newer one was delivered');
 
 -- Never reported: it would be reclaimed after 5 minutes.
-select pg_temp.make_dose('Medication E', '2026-01-07 08:00+02');
-select pg_temp.make_dose('Medication F', '2026-01-07 08:03+02');
+select tests.make_single_dose('Medication E', '2026-01-07 08:00+02');
+select tests.make_single_dose('Medication F', '2026-01-07 08:03+02');
 select tests.tick_at('2026-01-07 08:00+02');
 select pg_temp.claim_at('2026-01-07 08:00+02');
 select tests.tick_at('2026-01-07 08:03+02');
@@ -137,7 +118,7 @@ begin
 end;
 $$;
 
-select pg_temp.make_dose('Medication G', '2026-01-08 08:00+02');
+select tests.make_single_dose('Medication G', '2026-01-08 08:00+02');
 select pg_temp.fail_from('2026-01-08 08:00+02', '2026-01-08 08:08+02');
 select is(pg_temp.problems(), 0, 'a Dose Reminder still being retried is no Delivery problem');
 select pg_temp.fail_from('2026-01-08 08:09+02', '2026-01-08 08:10+02');
@@ -157,35 +138,37 @@ select public.dismiss_delivery_problems();
 
 -- Nothing left to remind --------------------------------------------------------------
 
-select pg_temp.make_dose('Medication H', '2026-01-09 08:00+02');
-select pg_temp.make_dose('Medication I', '2026-01-09 08:00+02');
+select tests.make_single_dose('Medication H', '2026-01-09 08:00+02');
+select tests.make_single_dose('Medication I', '2026-01-09 08:00+02');
 select tests.tick_at('2026-01-09 08:00+02');
-select tests.answer(pg_temp.dose_id('Medication H'), 'taken');
-select is(
-  pg_temp.claim_at('2026-01-09 08:00+02'),
-  '{"Medication H, Medication I due"}',
-  'a Dose Reminder is sent while one of its Doses is waiting'
-);
+select pg_temp.claim_at('2026-01-09 08:00+02');
 select pg_temp.report('Medication H, Medication I due', error => 'timeout');
-select public.snooze_dose(pg_temp.dose_id('Medication I'));
+select tests.answer(tests.dose_id('Medication H'), 'taken');
 select is(
   pg_temp.claim_at('2026-01-09 08:01+02'),
+  '{"Medication I due"}',
+  'a retry names only the Doses still waiting'
+);
+select pg_temp.report('Medication I due', error => 'timeout');
+select public.snooze_dose(tests.dose_id('Medication I'));
+select is(
+  pg_temp.claim_at('2026-01-09 08:03+02'),
   null,
   'it is not retried once every Dose is answered or snoozed'
 );
 
-select tests.answer(pg_temp.dose_id('Medication I'), 'taken');
+select tests.answer(tests.dose_id('Medication I'), 'taken');
 
-select pg_temp.make_dose('Medication J', '2026-01-10 08:00+02');
+select tests.make_single_dose('Medication J', '2026-01-10 08:00+02');
 select tests.tick_at('2026-01-10 08:00+02');
-select tests.answer(pg_temp.dose_id('Medication J'), 'taken');
+select tests.answer(tests.dose_id('Medication J'), 'taken');
 select is(
   pg_temp.claim_at('2026-01-10 08:00+02'),
   null,
   'a Dose answered before the sender comes is not reminded'
 );
 
-select pg_temp.make_dose('Medication K', '2026-01-11 08:00+02');
+select tests.make_single_dose('Medication K', '2026-01-11 08:00+02');
 select tests.tick_at('2026-01-11 08:00+02');
 select public.archive_stock_item((select id from public.stock_items where name = 'Medication K'));
 select is(
@@ -197,7 +180,7 @@ select is(pg_temp.problems(), 0, 'dropping a Dose Reminder nobody needs is no De
 
 -- Expired -----------------------------------------------------------------------------
 
-select pg_temp.make_dose('Medication L', '2026-01-12 08:00+02');
+select tests.make_single_dose('Medication L', '2026-01-12 08:00+02');
 select tests.tick_at('2026-01-12 08:00+02');
 select is(
   pg_temp.claim_at('2026-01-12 08:09+02'),
@@ -205,11 +188,19 @@ select is(
   'an expired Dose Reminder is not sent'
 );
 
+-- The sender took it and stopped working.
+select tests.make_single_dose('Medication N', '2026-01-12 20:00+02');
+select tests.tick_at('2026-01-12 20:00+02');
+select is(pg_temp.problems(), 0, 'one nobody tried to send is no Delivery problem');
+select pg_temp.claim_at('2026-01-12 20:00+02');
+select pg_temp.claim_at('2026-01-12 20:10+02');
+select is(pg_temp.problems(), 1, 'one the sender never reported on is');
+
 -- Each owner on their own -------------------------------------------------------------
 
-select pg_temp.make_dose('Medication M', '2026-01-13 08:00+02');
+select tests.make_single_dose('Medication M', '2026-01-13 08:00+02');
 select tests.as_stranger();
-select pg_temp.make_dose('Medication X', '2026-01-13 08:01+02');
+select tests.make_single_dose('Medication X', '2026-01-13 08:01+02');
 select tests.tick_at('2026-01-13 08:00+02');
 select tests.tick_at('2026-01-13 08:01+02');
 select is(

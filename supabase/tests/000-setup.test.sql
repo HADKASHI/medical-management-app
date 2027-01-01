@@ -178,6 +178,28 @@ begin
 end;
 $$;
 
+-- A Stock Item with a single Dose, due at the given time.
+create or replace function tests.make_single_dose(
+  name text, due_at timestamptz, kind public.stock_item_kind default 'medication'
+) returns void
+language plpgsql as $$
+declare
+  due_local timestamp := due_at at time zone 'Asia/Jerusalem';
+begin
+  perform tests.at(due_at - interval '1 day');
+  perform tests.make_schedule(tests.make_stock_item(name => make_single_dose.name, kind => make_single_dose.kind),
+    times => array[to_char(due_local, 'HH24:MI')],
+    pattern => 'every_n_days', interval_days => 365, effective_from => due_local::date);
+end;
+$$;
+
+-- The only Dose of the Stock Item with this name.
+create or replace function tests.dose_id(name text) returns uuid
+language sql as $$
+  select d.id from public.doses d join public.stock_items i on i.id = d.stock_item_id
+  where i.name = dose_id.name;
+$$;
+
 -- Taken or Skip for a Dose through answer_dose(), tapped now unless told
 -- otherwise. Finds the Dose as the current role, so only its owner can use it.
 create or replace function tests.answer(

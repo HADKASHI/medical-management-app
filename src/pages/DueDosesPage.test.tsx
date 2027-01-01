@@ -94,23 +94,30 @@ describe('Due Doses', () => {
     expect(within(second).getByText('2 pill')).toBeInTheDocument();
     fireEvent.click(within(second).getByRole('button', { name: 'Taken' }));
     expect(answerDoses).toHaveBeenLastCalledWith([list[1]], 'taken');
-    expect(await screen.findByRole('status')).toHaveTextContent('Medication B taken.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Medication B due 08:00 taken.');
 
     fireEvent.click(within(second).getByRole('button', { name: 'Skip' }));
     expect(answerDoses).toHaveBeenLastCalledWith([list[1]], 'skipped');
   });
 
-  it('lists two pending Doses of one Stock Item, each with its due time', () => {
+  it('lists two pending Doses of one Stock Item, told apart by due time', async () => {
     vi.setSystemTime(new Date('2026-01-06T06:05:00Z'));
     const next = { due_at: '2026-01-06T06:00:00Z', window_ends_at: '2026-01-08T06:00:00Z' };
     list = [list[0]!, { ...list[0]!, dose_id: 'd3', ...next }];
     renderPage();
 
-    const [first, second] = screen.getAllByRole('listitem', { name: 'Medication A' });
-    expect(first).toHaveTextContent('due Mon 5 Jan, 08:00');
-    expect(second).toHaveTextContent('due Tue 6 Jan, 08:00');
-    fireEvent.click(within(second!).getByRole('button', { name: 'Taken' }));
-    expect(answerDoses).toHaveBeenLastCalledWith([list[1]], 'taken');
+    expect(listed()).toEqual([
+      'Medication A, due Mon 5 Jan, 08:00',
+      'Medication A, due Tue 6 Jan, 08:00',
+    ]);
+    const [older, newer] = screen.getAllByRole('button', { name: 'Taken' });
+    expect(older).toHaveAccessibleDescription(/Medication A .*due Mon 5 Jan, 08:00/);
+    expect(newer).toHaveAccessibleDescription(/Medication A .*due Tue 6 Jan, 08:00/);
+    fireEvent.click(older!);
+    expect(answerDoses).toHaveBeenLastCalledWith([list[0]], 'taken');
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Medication A due Mon 5 Jan, 08:00 taken.',
+    );
   });
 
   it('says so when the Answer could not be saved on the device', async () => {
@@ -126,7 +133,7 @@ describe('Due Doses', () => {
     reminderDoseIds = ['d2'];
     renderPage('/due-doses?reminder=r1');
 
-    expect(listed()).toEqual(['Medication B']);
+    expect(listed()).toEqual(['Medication B, due Mon 5 Jan, 08:00']);
     fireEvent.click(screen.getByRole('button', { name: 'All taken' }));
     expect(answerDoses).toHaveBeenLastCalledWith([list[1]], 'taken');
     expect(screen.getByRole('link', { name: 'All due Doses' })).toHaveAttribute(
@@ -139,7 +146,10 @@ describe('Due Doses', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     renderPage('/due-doses?reminder=r1');
 
-    expect(listed()).toEqual(['Medication A', 'Medication B']);
+    expect(listed()).toEqual([
+      'Medication A, due Mon 5 Jan, 08:00',
+      'Medication B, due Mon 5 Jan, 08:00',
+    ]);
   });
 
   it('snoozes one Dose, but not offline or before the server has it', () => {
@@ -163,7 +173,7 @@ describe('Due Doses', () => {
     answers = { waiting, unsent: waiting, messages: [] };
     renderPage();
 
-    expect(listed()).toEqual(['Medication B']);
+    expect(listed()).toEqual(['Medication B, due Mon 5 Jan, 08:00']);
     const section = screen.getByRole('list', { name: 'Waiting to send' });
     expect(within(section).getByText('Medication A due 08:00, taken 08:02')).toBeInTheDocument();
     expect(within(section).getByText('Medication C due 08:00, taken 08:02')).toBeInTheDocument();

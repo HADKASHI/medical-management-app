@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { AnswerMessages, WaitingAnswers } from '@/features/doses/AnswerLists';
 import type { Answer } from '@/features/doses/answerQueue';
 import { answerDoses, useAnswers } from '@/features/doses/answers';
+import { answerTime } from '@/features/doses/answerText';
 import {
   dueNow,
   useDoseList,
@@ -56,6 +57,9 @@ export function DueDosesPage() {
   const error =
     saveError ?? snooze.error ?? (list && isConnectionError(listError) ? null : listError);
 
+  /** "Medication A due 08:00": an item can have several Doses waiting. */
+  const named = (dose: ListedDose) => `${dose.name} due ${answerTime(dose.due_at, now)}`;
+
   async function answer(answered: ListedDose[], status: Answer['status'], message: string) {
     setDone(null);
     setSaveError(null);
@@ -74,7 +78,7 @@ export function DueDosesPage() {
     if (dose.dose_id === null) return;
     setDone(null);
     snooze.mutate(dose.dose_id, {
-      onSuccess: () => setDone(`${dose.name} snoozed for 30 minutes.`),
+      onSuccess: () => setDone(`${named(dose)} snoozed for 30 minutes.`),
     });
   }
 
@@ -106,10 +110,11 @@ export function DueDosesPage() {
             {doses.map((dose, index) => {
               const { name, strength, unit } = dose;
               const title = strength ? `${name} ${strength}` : name;
+              const textId = `dose-${index}`; // tells its buttons apart from another Dose's
               return (
                 <li
                   key={`${dose.dose_schedule_id} ${dose.due_at}`}
-                  aria-label={title}
+                  aria-label={`${title}, due ${formatDueAt(dose.due_at)}`}
                   className="animate-rise rounded-2xl bg-card p-4 shadow-sm ring-1 ring-card-ring"
                   style={{ animationDelay: `${index * 60}ms` }}
                 >
@@ -117,7 +122,7 @@ export function DueDosesPage() {
                     <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-primary-from to-primary-to text-primary-foreground shadow-md shadow-primary/25">
                       <Pill className="size-6" aria-hidden />
                     </div>
-                    <div className="min-w-0 space-y-1">
+                    <div id={textId} className="min-w-0 space-y-1">
                       <p className="truncate text-lg leading-tight font-semibold">{title}</p>
                       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                         <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">
@@ -133,21 +138,24 @@ export function DueDosesPage() {
                   <div className="mt-4 flex gap-2">
                     <Button
                       className="flex-1"
+                      aria-describedby={textId}
                       disabled={busy}
-                      onClick={() => answer([dose], 'taken', `${name} taken.`)}
+                      onClick={() => answer([dose], 'taken', `${named(dose)} taken.`)}
                     >
                       <Check aria-hidden />
                       Taken
                     </Button>
                     <Button
                       variant="outline"
+                      aria-describedby={textId}
                       disabled={busy}
-                      onClick={() => answer([dose], 'skipped', `${name} skipped.`)}
+                      onClick={() => answer([dose], 'skipped', `${named(dose)} skipped.`)}
                     >
                       Skip
                     </Button>
                     <Button
                       variant="outline"
+                      aria-describedby={textId}
                       disabled={busy || !online || dose.dose_id === null}
                       onClick={() => snoozeDose(dose)}
                     >

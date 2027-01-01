@@ -108,6 +108,8 @@ interface PushPayload {
   tag?: string;
   /** ISO time after which it must not be sent or shown. */
   expires_at?: string;
+  /** Set on a Dose Reminder, which is sent once one device accepted it. */
+  dose_reminder_id?: string;
 }
 
 function readPushPayload(payload: unknown): PushPayload {
@@ -125,6 +127,7 @@ function readPushPayload(payload: unknown): PushPayload {
         : undefined,
     tag: typeof p.tag === 'string' ? p.tag : undefined,
     expires_at: typeof p.expires_at === 'string' ? p.expires_at : undefined,
+    dose_reminder_id: typeof p.dose_reminder_id === 'string' ? p.dose_reminder_id : undefined,
   };
 }
 
@@ -236,9 +239,9 @@ async function sendPush(
 
   const order = (ids: string[]) =>
     (row.subscriptions ?? []).map((s) => s.id).filter((id) => ids.includes(id));
-  // A retry goes to every device again, and a tagged push would alert again on
-  // those that have it: one device is enough.
-  const failure = payload.tag && delivered.length > 0 ? undefined : errors[0];
+  // A retry goes to every device again, and a Dose Reminder would alert again on
+  // those that have it: one device is enough, as it repeats anyway.
+  const failure = payload.dose_reminder_id && delivered.length > 0 ? undefined : errors[0];
   return {
     outboxId: row.id,
     error: failure ?? (delivered.length === 0 ? 'no push subscriptions' : null),

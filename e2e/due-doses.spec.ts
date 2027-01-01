@@ -14,7 +14,7 @@ test('a Dose made due by app.tick() is taken from Due Doses, and stock goes down
   const row = page.getByRole('listitem', { name });
   await expect(row.getByText('1 pill')).toBeVisible();
   await row.getByRole('button', { name: 'Taken' }).click();
-  await expect(page.getByRole('status')).toHaveText(`${name} taken.`);
+  await expect(page.getByRole('status')).toHaveText(new RegExp(`^${name} due .+ taken\\.$`));
   await expect(row).toHaveCount(0);
 
   await page.goto('/stock');
@@ -51,7 +51,7 @@ test('a supply created with its Dose Schedule is taken from Due Doses, and stock
   const row = page.getByRole('listitem', { name });
   await expect(row.getByText('2 strip')).toBeVisible();
   await row.getByRole('button', { name: 'Taken' }).click();
-  await expect(page.getByRole('status')).toHaveText(`${name} taken.`);
+  await expect(page.getByRole('status')).toHaveText(new RegExp(`^${name} due .+ taken\\.$`));
 
   await page.goto('/stock');
   await expect(item.getByText('8 strip')).toBeVisible();

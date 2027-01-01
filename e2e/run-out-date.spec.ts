@@ -17,7 +17,7 @@ test('taking a Dose and logging a Restock move the Run-Out Date on the stock lis
 
   await page.goto('/due-doses');
   await page.getByRole('listitem', { name }).getByRole('button', { name: 'Taken' }).click();
-  await expect(page.getByRole('status')).toHaveText(`${name} taken.`);
+  await expect(page.getByRole('status')).toHaveText(new RegExp(`^${name} due .+ taken\\.$`));
 
   await page.goto('/stock');
   await expect(row.getByText('Out now')).toBeVisible();
