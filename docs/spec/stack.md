@@ -107,7 +107,7 @@ See [ADR 0004](../adr/0004-domain-logic-in-postgres-with-outbox.md).
 - **RPC functions** (Postgres functions, `security invoker`, called with `supabase.rpc`) for every operation that touches more than one row, so it runs in one transaction. Examples: taking a Dose (update the Dose and the Stock Item quantity), recording a Stock Count, editing or deleting an Appointment (bump `ical_sequence` and enqueue the invite).
 - **Per-minute pg_cron job** (SQL) that:
   1. generates pending Doses from active Dose Schedules (times in `Asia/Jerusalem`); after an outage it catches up on at least every Dose still inside its Confirmation Window,
-  2. marks overdue Doses as Missed,
+  2. ends Confirmation Windows: an unanswered medication Dose becomes Missed, a supply's becomes Automatically Taken and lowers stock in the same transaction,
   3. computes due reminders and enqueues them in the **outbox**,
   4. writes the **heartbeat** row,
   5. calls the sender Edge Function over HTTP (`pg_net`) when the outbox has pending rows.

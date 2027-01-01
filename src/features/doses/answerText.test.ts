@@ -62,6 +62,12 @@ describe('Answer wording', () => {
     expect(
       text({ outcome: 'refused', reason: 'window_ended' }, { ...taken, status: 'skipped' }),
     ).toBe('Medication A due 08:00, skipped 08:02, was not saved: the Dose was already missed.');
+    expect(
+      text(
+        { outcome: 'refused', reason: 'already_taken' },
+        { ...taken, status: 'skipped', title: 'Supply A' },
+      ),
+    ).toBe('Supply A due 08:00, skipped 08:02, was not saved: the Dose was already marked taken.');
     expect(text({ outcome: 'refused', reason: 'not_as_needed' }, { ...taken, dose: null })).toBe(
       'Medication A, taken 08:02, was not saved: the Stock Item was not As Needed then.',
     );

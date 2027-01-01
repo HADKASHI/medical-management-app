@@ -1,7 +1,7 @@
 -- Reports, Doses tab: the month query returns that month's Doses (by
 -- Asia/Jerusalem local date) and the Dose Schedule versions in force that month.
 begin;
-select plan(5);
+select plan(6);
 
 select tests.as_owner();
 select tests.at('2026-01-29 12:00 Asia/Jerusalem');
@@ -74,6 +74,26 @@ select results_eq(
               where stock_item_id = current_setting('test.b')::uuid), 0),
             (current_setting('test.v1'), 2) $$,
   'month_dose_schedules: a version that starts after the month is left out'
+);
+
+-- a supply's Doses of 3 February: one Automatically Taken, one answered at its due time
+select tests.at('2026-02-03 07:00 Asia/Jerusalem');
+select set_config('test.c', tests.make_stock_item(name => 'Supply A', kind => 'supply')::text, true);
+select tests.make_schedule(current_setting('test.c')::uuid, times => '{08:00,20:00}',
+  pattern => 'every_n_days', interval_days => 30);
+select tests.tick_at('2026-02-03 20:00 Asia/Jerusalem');
+select tests.answer(id, 'taken') from public.doses
+where stock_item_id = current_setting('test.c')::uuid and due_at = '2026-02-03 20:00+02';
+select tests.tick_at('2026-02-05 08:00 Asia/Jerusalem');
+
+select results_eq(
+  $$ select to_char(local_time, 'HH24:MI'), status::text, taken_at = due_at, automatically_taken
+     from public.month_doses('2026-02-01')
+     where stock_item_id = current_setting('test.c')::uuid
+     order by local_time $$,
+  $$ values ('08:00', 'taken', true, true),
+            ('20:00', 'taken', true, false) $$,
+  'month_doses: tells an Automatically Taken Dose from an answered one'
 );
 
 select tests.as_stranger();

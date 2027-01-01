@@ -69,6 +69,7 @@ function dose(overrides: Partial<MonthDose>): MonthDose {
     due_at: null,
     taken_at: null,
     status: 'taken',
+    automatically_taken: false,
     amount: 1,
     local_date: '2026-02-01',
     local_time: '08:00:00',
@@ -114,12 +115,16 @@ function visit(overrides: Partial<Visit>): Visit {
   };
 }
 
-function renderPage() {
-  render(
+function page() {
+  return (
     <MemoryRouter>
       <ReportsPage />
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+}
+
+function renderPage() {
+  return render(page());
 }
 
 beforeEach(() => {
@@ -264,6 +269,56 @@ describe('Reports: Doses tab', () => {
     const card = screen.getByRole('region', { name: 'Supply A' });
     expect(within(card).getByText('Taken 1')).toBeInTheDocument();
     expect(within(card).getByRole('table')).toBeInTheDocument();
+  });
+
+  it('counts an Automatically Taken Dose as Taken and says it was marked automatically', () => {
+    items = [stockItem({ id: 'c', name: 'Supply A', kind: 'supply', unit: 'strip' })];
+    report = {
+      schedules: [schedule({ stock_item_id: 'c' })],
+      doses: [
+        dose({
+          stock_item_id: 'c',
+          local_date: '2026-02-03',
+          taken_at: '2026-02-03T06:00:00Z',
+          automatically_taken: true,
+        }),
+        dose({
+          stock_item_id: 'c',
+          local_date: '2026-02-04',
+          taken_at: '2026-02-04T06:05:00Z',
+        }),
+      ],
+    };
+    renderPage();
+
+    const card = screen.getByRole('region', { name: 'Supply A' });
+    expect(within(card).getByText('Taken 2')).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('button', { name: '2026-02-03 08:00 taken' }));
+    expect(within(card).getByRole('status')).toHaveTextContent(
+      /^2026-02-03, due 08:00: taken, marked automatically$/,
+    );
+    fireEvent.click(within(card).getByRole('button', { name: '2026-02-04 08:00 taken' }));
+    expect(within(card).getByRole('status')).toHaveTextContent(
+      /^2026-02-04, due 08:00: taken, taken at 4 Feb, 08:05$/,
+    );
+  });
+
+  it("a Dose's details follow its status and close when the month changes", () => {
+    items = [stockItem({ id: 'a', name: 'Medication A' })];
+    const february = dose({ id: 'd1', local_date: '2026-02-03', status: 'pending' });
+    report = { schedules: [schedule({})], doses: [february] };
+    const { rerender } = renderPage();
+    const card = () => screen.getByRole('region', { name: 'Medication A' });
+    fireEvent.click(within(card()).getByRole('button', { name: '2026-02-03 08:00 pending' }));
+    expect(within(card()).getByRole('status')).toHaveTextContent('due 08:00: pending');
+
+    report = { ...report, doses: [{ ...february, status: 'missed' }] };
+    rerender(page());
+    expect(within(card()).getByRole('status')).toHaveTextContent('due 08:00: missed');
+
+    report = { ...report, doses: [dose({ id: 'd2', local_date: '2026-01-03' })] };
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    expect(within(card()).queryByRole('status')).not.toBeInTheDocument();
   });
 
   it("the month stepper can't go past the current month", () => {

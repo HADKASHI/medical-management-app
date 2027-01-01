@@ -7,7 +7,7 @@ create temporary table tick_def as
 select pg_get_functiondef('app.tick()'::regprocedure) as def;
 
 select ok((select def from tick_def) like '%perform app.generate_doses();%', 'tick generates doses');
-select ok((select def from tick_def) like '%perform app.mark_missed_doses();%', 'tick marks missed doses');
+select ok((select def from tick_def) like '%perform app.end_confirmation_windows();%', 'tick ends Confirmation Windows');
 select ok((select def from tick_def) like '%perform app.write_heartbeat();%', 'tick writes the heartbeat');
 select ok((select def from tick_def) like '%perform app.enqueue_dose_reminders();%', 'tick enqueues dose reminders');
 select ok((select def from tick_def) like '%perform app.send_appointment_reminders();%', 'tick sends appointment reminders');

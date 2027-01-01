@@ -30,7 +30,7 @@ A row is **red** when `quantity ≤ low_stock_threshold`, the same condition tha
 
 Below Remaining there is one card per Stock Item, medications and supplies alike, filtered by the Stock Item filter, for the selected month:
 
-- **Scheduled items:** counts of *taken*, *skipped* and *missed* Doses (missed in red), then a grid with **rows = Dose Times** and **columns = days of the month**. Each cell is coloured by the Dose's status (taken, skipped, missed or pending). A day with no Dose due is an empty outline. Tapping a cell shows the date, due time, status and `taken_at`.
+- **Scheduled items:** counts of *taken*, *skipped* and *missed* Doses (missed in red), then a grid with **rows = Dose Times** and **columns = days of the month**. Each cell is coloured by the Dose's status (taken, skipped, missed or pending). A day with no Dose due is an empty outline. Tapping a cell shows the date, due time, status and `taken_at`. An Automatically Taken Dose counts and is coloured as *taken*; its details say "marked automatically" instead of a taken time.
 - **As Needed items:** the number of Doses taken in the month, plus a list of their dates and times. There is no grid.
 - The grid rows come from the Dose Times of the schedule versions in force that month. A Dose Time that existed for only part of the month shows its days and leaves the other days empty.
 - **No adherence percentage.** The report shows counts and the grid only.

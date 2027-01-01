@@ -67,7 +67,7 @@ The goal: adding a unit or integration test means **dropping one file in a known
 
 ## Test-first workflow
 
-- Build issues are worked with the `tdd` skill. Each build issue lists its **acceptance behaviours** written as test names ("a Dose pending 48 h becomes missed").
+- Build issues are worked with the `tdd` skill. Each build issue lists its **acceptance behaviours** written as test names ("a medication's Dose pending 48 h becomes missed").
 - Red → green → refactor, **one behaviour at a time**, at the lowest layer that owns the rule (usually pgTAP).
 - A PR merges only when CI is green. No coverage-percentage gate.
 

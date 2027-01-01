@@ -17,8 +17,8 @@ values (current_setting('test.stranger')::uuid, 'stranger@example.com', 'authent
 on conflict (id) do nothing;
 
 select throws_ok(
-  $$ insert into public.doses (owner_id, stock_item_id, amount, status)
-     values (current_setting('test.stranger')::uuid, current_setting('test.item')::uuid, 1, 'taken') $$,
+  $$ insert into public.doses (owner_id, stock_item_id, amount)
+     values (current_setting('test.stranger')::uuid, current_setting('test.item')::uuid, 1) $$,
   '23503', null, 'a Dose cannot reference another owner''s Stock Item');
 select throws_ok(
   $$ insert into public.restocks (owner_id, stock_item_id, quantity, restocked_on)

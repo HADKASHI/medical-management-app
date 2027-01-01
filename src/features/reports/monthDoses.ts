@@ -12,6 +12,8 @@ export type MonthDose = {
   due_at: string | null;
   taken_at: string | null;
   status: DoseStatus;
+  /** Automatically Taken: taken_at is its due time, not a tap */
+  automatically_taken: boolean;
   amount: number;
   /** "2026-01-31": the due date, or for an As Needed Dose the date it was taken */
   local_date: string;

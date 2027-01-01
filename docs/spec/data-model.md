@@ -120,13 +120,17 @@ If two Dose Times of one version fall on the same instant (a spring-forward time
 | due_at | timestamptz, null | null for As Needed doses |
 | amount | numeric | |
 | status | enum `pending` \| `taken` \| `skipped` \| `missed` | As Needed doses are created as `taken` |
-| taken_at | timestamptz, null | when the owner tapped Taken, not when the server heard of it |
-| answered_at | timestamptz, null | the tap time of the Answer in force; null while *pending* or *missed* |
+| taken_at | timestamptz, null | when the owner tapped Taken, not when the server heard of it; `due_at` if Automatically Taken |
+| answered_at | timestamptz, null | the tap time of the Answer in force; null while there is none: *pending*, *missed*, or *taken* automatically |
 | status_changed_at | timestamptz | when the row changed, by the server's clock |
 
-The owner changes a Dose's status only by an [Answer](#answers), which makes a `pending` Dose `taken` or `skipped` and a `missed` one `taken` (a late fix), or `skipped` if it was tapped within the confirmation window. An answered Dose changes between `taken` and `skipped` only when an Answer with an earlier tap time arrives. No Dose is ever reopened to `pending`, and only the confirmation window sets `missed`. An As Needed Dose can be logged only for a Stock Item that was unarchived, with an `as_needed` Dose Schedule version in force, at the tap time.
+The owner changes a Dose's status by an [Answer](#answers), which makes a `pending` Dose `taken` or `skipped` and a `missed` one `taken` (a late fix), or `skipped` if it was tapped within the confirmation window. An answered Dose changes between `taken` and `skipped` only when an Answer with an earlier tap time arrives. No Dose is ever reopened to `pending`, and only the confirmation window sets `missed`.
 
-Moving into or out of `taken` (including a late fix from `missed`) changes `stock_items.quantity` by `amount`, unless a later Stock Count already covers it ([Answers](#answers)). A Dose becomes `missed` when its confirmation window passes: 48 hours after `due_at` ([alert-rules.md](alert-rules.md#dose-reminder)). Several Doses of one Stock Item can be `pending` at once.
+When the confirmation window ends without an Answer, 48 hours after `due_at` ([alert-rules.md](alert-rules.md#dose-reminder)), a medication's Dose becomes `missed`. A supply's becomes **Automatically Taken** ([ADR 0009](../adr/0009-unanswered-supply-dose-is-assumed-used.md)): `taken` with `taken_at` = `due_at`, and no `answered_at`, because nobody answered. That combination is how it is recognised; no other Dose can have it. An As Needed Dose has no window, so it is never marked automatically.
+
+An As Needed Dose can be logged only for a Stock Item that was unarchived, with an `as_needed` Dose Schedule version in force, at the tap time.
+
+Moving into or out of `taken` (including a late fix from `missed`, and an automatic Taken) changes `stock_items.quantity` by `amount`, unless a later Stock Count already covers it ([Answers](#answers)). Several Doses of one Stock Item can be `pending` at once.
 
 ### Answers
 
@@ -137,11 +141,14 @@ An Answer is the owner's Taken or Skip for a Dose, or an As Needed log, with the
 - **Repeats:** sending the same Answer again changes nothing and returns the same result.
 - **First tap wins:** if the Dose already has an Answer, the one with the earlier tap time stays, whichever arrives first. An earlier Answer that arrives later replaces the status and both times. If the two differ, the result says which was kept. This governs Answers from different devices, so a queued Taken doesn't overturn an earlier Skip.
 - **Missed:** a Taken or Skip tapped within the Confirmation Window replaces *missed*. A Taken tapped after it is still accepted as a late fix; a Skip tapped after it is refused.
+- **Automatically Taken:** a Taken or Skip tapped within the Confirmation Window replaces it, and is no conflict, because it is the only Answer. Tapped after it, a Taken changes nothing and a Skip is refused; a Stock Count corrects a wrong one. The result is the same if the per-minute job hasn't marked the Dose yet.
 - **Archiving** counts as a Skip at the time of archiving for the Doses it marks *skipped*. An As Needed Answer is accepted if the item was unarchived and its version in force was `as_needed` at the tap time.
-- **Refused:** the Dose doesn't exist, for example because its schedule was changed before it came due. Nothing is saved, and the owner is told.
+- **Refused:** a Skip tapped too late, as above, or an Answer to a Dose that doesn't exist, for example because its schedule was changed before it came due. Nothing is saved, and the owner is told why.
 - **Stock Counts:** a Dose lowers `quantity` only while it is *taken* and no Stock Count of that item is later than its `taken_at`, because that count already includes it. When an Answer changes a Dose, `quantity` changes by the difference this makes, in the same transaction. The result says when a count kept stock unchanged.
 
 Example: 30 pills of Medication A. One is taken offline at 08:00, 29 are counted on another device at 09:00, and the Answer arrives at 10:00. The Dose is *taken* at 08:00 and stock stays 29.
+
+Example: a Dose of Supply A is due at 08:00 and 20 are counted at 10:00. Nobody answers, so 48 hours after it was due it is Automatically Taken as of 08:00. The count already includes it, so stock stays 20.
 
 ## Authorizations
 

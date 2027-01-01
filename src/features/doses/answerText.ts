@@ -20,6 +20,7 @@ export function answerLabel(answer: Answer, now: Date): string {
 const REFUSALS: Record<string, string> = {
   no_dose: 'this Dose is no longer in the schedule',
   window_ended: 'the Dose was already missed',
+  already_taken: 'the Dose was already marked taken',
   archived: 'the Stock Item was Archived',
   not_as_needed: 'the Stock Item was not As Needed then',
 };

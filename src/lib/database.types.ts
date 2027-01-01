@@ -798,6 +798,7 @@ export type Database = {
         Args: { month: string };
         Returns: {
           amount: number;
+          automatically_taken: boolean;
           dose_schedule_id: string;
           due_at: string;
           id: string;

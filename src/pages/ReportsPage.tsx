@@ -267,7 +267,9 @@ function DoseHistoryCard({
   /** "08:00", the Dose Times in force on any day of the month */
   times: string[];
 }) {
-  const [selected, setSelected] = useState<MonthDose | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // looked up each time: its status can change, and another month's Dose isn't shown
+  const selected = doses.find((d) => d.id === selectedId);
   const scheduled = doses.filter((d) => d.dose_schedule_id !== null);
   const asNeeded = doses.filter((d) => d.dose_schedule_id === null);
   const count = (status: MonthDose['status']) =>
@@ -316,7 +318,7 @@ function DoseHistoryCard({
                               type="button"
                               aria-label={`${day} ${time} ${status}`}
                               className={`block size-4 rounded-sm border ${STATUS_CLASS[status]}`}
-                              onClick={() => setSelected(dose)}
+                              onClick={() => setSelectedId(dose.id)}
                             />
                           ) : (
                             <span
@@ -350,7 +352,9 @@ function DoseHistoryCard({
       {selected && (
         <Alert role="status" variant="info">
           {selected.local_date}, due {selected.local_time.slice(0, 5)}: {selected.status}
-          {selected.taken_at && `, taken at ${formatLocalTime(selected.taken_at)}`}
+          {selected.automatically_taken
+            ? ', marked automatically'
+            : selected.taken_at && `, taken at ${formatLocalTime(selected.taken_at)}`}
         </Alert>
       )}
     </section>

@@ -1,5 +1,6 @@
--- The Confirmation Window: app.tick() marks a pending Dose missed 48 hours
--- after its due_at, whatever else is due meanwhile.
+-- The Confirmation Window: app.tick() marks a medication's pending Dose missed 48
+-- hours after its due_at, whatever else is due meanwhile. A supply's is in
+-- automatically_taken.test.sql.
 begin;
 select plan(12);
 
